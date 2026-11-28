@@ -353,6 +353,7 @@ function OrderSection({ sel }: { sel: SelKind }) {
               {a.what === "basting" ? "Basting box" : "Knockdown"}
               <small>{a.what === "basting" ? " · sewn first; remove it afterwards" : " · use a thread that matches the fabric"}</small>
             </span>
+            {a.what === "basting" && <BastingMargin margin={layout.basting.margin_mm} />}
             {a.what === "knockdown" && (
               <button className="rename-btn" aria-label="Change the knockdown thread" title="Change thread" disabled={!engine} onClick={() => setPicking({ kind: "knockdown", thread: a.thread })}>
                 ✎
@@ -707,6 +708,30 @@ function ColorSets() {
         </button>
       </div>
     </Sub>
+  );
+}
+
+/** How far the basting box sits from the design, as the engine keeps it too. */
+const BASTING_MARGIN_MM = { min: 2, max: 20, usual: 5 };
+
+/** The Basting box row's "Margin" (P8-C4). */
+function BastingMargin({ margin }: { margin: number | undefined }) {
+  const units = useStore((s) => s.units);
+  const [again, setAgain] = useState(0);
+  const { min, max, usual } = BASTING_MARGIN_MM;
+  const kept = (v: number) => Math.min(max, Math.max(min, v));
+  const mm = kept(margin ?? usual);
+  const set = (v: number) => {
+    const next = Math.round(kept(fromUnits(v, units)) * 10) / 10;
+    const l = currentLayout();
+    // Held at a limit it already had: show it again, not what was typed.
+    if (l && next !== l.basting.margin_mm) void commit({ ...l, basting: { ...l.basting, margin_mm: next } });
+    else setAgain((n) => n + 1);
+  };
+  return (
+    <div style={{ flex: "none", width: "5.5rem" }} title="How far the box sits from the design, 2 to 20 mm. It comes closer, down to 2 mm, when needed to fit the hoop it was turned on for.">
+      <NumberField key={again} label="Margin" value={toUnits(mm, units)} suffix={units} step={units === "in" ? 0.05 : 0.5} digits={units === "in" ? 2 : 1} onCommit={set} />
+    </div>
   );
 }
 

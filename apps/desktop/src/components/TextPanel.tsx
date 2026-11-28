@@ -281,6 +281,17 @@ export function SelectedText({ item, info: itemInfo, sel }: { item: TextItem; in
       <Sub id="text-advanced" title="More options">
         <LayoutMore item={item} info={itemInfo} />
         <ExtrasMore item={item} info={itemInfo} />
+        <label className="field" title="From the middle out is for caps: each line sews from its middle letter to the end, then back from the middle to the start. Colors keep their order.">
+          Letters sew
+          <select
+            aria-label="Letters sew"
+            value={item.sew_order === "center_out" ? "center_out" : "normal"}
+            onChange={(e) => setText(item.id, { sew_order: e.target.value === "center_out" ? "center_out" : undefined })}
+          >
+            <option value="normal">{item.vertical ? "Top to bottom" : "Left to right"}</option>
+            <option value="center_out">From the middle out</option>
+          </select>
+        </label>
         <div className="size-row">
           <label className="num-field">
             <span>Extra letter spacing</span>
