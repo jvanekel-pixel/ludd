@@ -101,7 +101,8 @@ def export_split(layout: dict[str, Any], dest: str, hoop: dict[str, Any], overla
     # Every part is made, and a position's checked, before any file is written.
     made = []
     for sec in sections:
-        pattern, report = prepare(split.section_pattern(blocks, sec), opts, ext)
+        # A position's part stays inside its field: lock stitches added for cutting turn inward there.
+        pattern, report = prepare(split.section_pattern(blocks, sec), opts, ext, keep_within=sec.reach)
         if positions:
             split.keep_place(pattern, sec, ext)
         made.append(pattern)
