@@ -192,27 +192,15 @@ def _started_at(edge: list[Point], at: Point) -> list[Point]:
     return [q, *rest, q]
 
 
-def applique(outline: Sequence, params: AppliqueParams, holes: Sequence[Sequence] = ()) -> tuple[list[Rec], list[str]]:
+def sections(outline: Sequence, params: AppliqueParams,
+             holes: Sequence[Sequence] = ()) -> tuple[list[list[Rec]], list[list[Rec]], list[list[Rec]], list[str]]:
+    """An applique's three parts, each a list of runs in sewing order, not yet locked or joined:
+    (placement, tack-down, cover, warnings). The placement is empty when it's off."""
     edges = _edges(outline, holes)
     if params.start_mm is not None:
         edges = [_started_at(e, params.start_mm) for e in edges]
     warnings: list[str] = []
-    out: list[Rec] = []
-
-    def section(parts: list[list[Rec]], stop_after: bool) -> None:
-        for recs in parts:
-            recs = tie_off(tie_in(recs))
-            if out and out[-1][2] == STOP:  # move (not sew) to where this part starts
-                out.append((recs[0][0], recs[0][1], pe.JUMP))
-            elif out:  # a long move between edges is trimmed, as in fills (QA2 S3)
-                out.extend(travel(out[-1][:2], recs[0][:2]))
-            out.extend(recs)
-        if stop_after:
-            last = out[-1]
-            out.append((last[0], last[1], STOP))
-
-    if params.placement:
-        section([stitch_run(_sampled(edge, TRAVEL_STITCH_MM)) for edge in edges], True)
+    placement = [stitch_run(_sampled(edge, TRAVEL_STITCH_MM)) for edge in edges] if params.placement else []
 
     tacks = []
     for edge in edges:
@@ -220,14 +208,37 @@ def applique(outline: Sequence, params: AppliqueParams, holes: Sequence[Sequence
             tacks.append(_border(edge, params.tack_width_mm, 1.2, 0.0)[0])
         else:
             tacks.append(stitch_run(_sampled(edge, 2.0)))
-    section(tacks, True)
 
     covers = []
     for edge in edges:
         cover, cover_warnings = _border(edge, params.cover_width_mm, params.cover_spacing_mm, 0.2)
         warnings += [w for w in cover_warnings if w not in warnings]
         covers.append(cover)
-    section(covers, False)
+    return placement, tacks, covers, warnings
+
+
+def join_parts(out: list[Rec], parts: list[list[Rec]], stop_after: bool) -> None:
+    """Sew one section's runs after `out`, each locked at both ends, moving (never sewing) between
+    them; with `stop_after`, the machine stops at the end of the section."""
+    for recs in parts:
+        recs = tie_off(tie_in(recs))
+        if out and out[-1][2] == STOP:  # move (not sew) to where this part starts
+            out.append((recs[0][0], recs[0][1], pe.JUMP))
+        elif out:  # a long move between edges is trimmed, as in fills (QA2 S3)
+            out.extend(travel(out[-1][:2], recs[0][:2]))
+        out.extend(recs)
+    if stop_after:
+        last = out[-1]
+        out.append((last[0], last[1], STOP))
+
+
+def applique(outline: Sequence, params: AppliqueParams, holes: Sequence[Sequence] = ()) -> tuple[list[Rec], list[str]]:
+    placement, tacks, covers, warnings = sections(outline, params, holes)
+    out: list[Rec] = []
+    if params.placement:
+        join_parts(out, placement, True)
+    join_parts(out, tacks, True)
+    join_parts(out, covers, False)
     return out, warnings
 
 
