@@ -1,0 +1,24 @@
+{
+ "ring_under_a_fill": {
+  "jumps": 5,
+  "records": 2505,
+  "sha1": "5d6854ddfa7364088a6d379af4e54dff471ebe4d",
+  "stitches": 2493,
+  "threads": [
+   "#cc2222",
+   "#2244cc"
+  ],
+  "trims": 3
+ },
+ "two_overlapping": {
+  "jumps": 4,
+  "records": 1452,
+  "sha1": "bfb16ba35ee1dc9caf9bcbfddec436262f5c2261",
+  "stitches": 1442,
+  "threads": [
+   "#cc2222",
+   "#2244cc"
+  ],
+  "trims": 0
+ }
+}
