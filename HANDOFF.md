@@ -1,14 +1,24 @@
 # Session Handoff (Overwrite Every Session — <=25 Lines)
 
 - **Updated:** 2026-11-28
-- **Current Phase:** Phase 7 (lines, sequencing, drawing tools, artwork import) audit **PASSED** at `a5d6692` (branch `claude/phase-07-lines-cf5833`): first audit at `1299ab8` NOT YET (five findings), second at `39c6078` NOT YET (four), third check at `2967d33` PASS with three small findings, none blocking, handled in `86d7baa` and `a5d6692` and confirmed. `phase` is now 8.
-- **Active Routing:** balanced (top model plans and audits; Sonnet lead built; Opus 5.5 workers for the fix passes)
-- **Checks Run (third check, at `2967d33`):** `check.py --all` PASS with the engine frozen from it (84.1 MB, smoke ok): engine 3331 passed, 2 skipped; UI 742; types, kb, build; Rust 2 passed. Engine with the owner's designs copied in: 3376 passed, 1 skipped (copies removed). The audit's 79 hostile artwork files: see the audit notes. No stitch snapshot from before Phase 7 changed.
-- **What Phase 7 added:** line styles (backstitch, stem, candlewicking, redwork, French knots) and Blackwork; lock stitch choice; buttonholes and eyelets; Branch (one path, one start and end); freehand drawing; Repeat; stitch presets; SVG, DXF and PDF import after a preview, with limits counted before every step that can't be stopped and a stoppable helper for PDFs and wide lines.
-- **All earlier findings fixed:** DXF counts (20,000 records, 100,000 old-style points, 450,000 line pairs); knife and cut-out keep a branch; half repeats count the same on every computer; branch planning about 4 times faster (20 shapes 0.16 s, no stitch changed); every command that moves or derives shapes keeps branches whole; a move by hand can split one, and the note names what's between.
-- **Third check's findings:** two fixed and checked at `a5d6692` (the DXF line-pair refusal now says "fewer objects or less detail"; the split note says "2 shapes" when one between is the branch's own); the third documented (L-046, T-037: a DXF's lines and arcs come in one by one even where they meet; join them in CAD or save an SVG) and in BACKLOG.
-- **Known limits kept (BACKLOG):** L-049 (crossing and T lines, satin L corners still cut or jump); a DXF over about 19,000 CAD lines is refused (read DXFs in the helper later); the helper's 2 GB limit is a 50 ms check; the crowded rule on wide strokes takes about 80 s; closing the import window doesn't stop its preview.
-- **Not tried by hand:** buttonhole, eyelet and preset windows, DXF in the app, a pen tablet, the desktop (Tauri) app, the helper on a Mac or Linux. Stitch-outs queued in stitchout-log.md.
-- **Phase 8 owner decisions (answered 2026-11-27):** 1 skip FCM cut files; 2 build Brother's 4 x 6.75 inch multi-position hoop into the PE550D profile, marked unverified until stitched; 3 to 5 as the spec recommends.
+- **Current Phase:** Phase 8 (specialty and in-the-hoop) built on `claude/phase-08-specialty-8ca14a`, not audited or pushed; `phase` stays 8. Audit notes and PR text: the planner's session notes (outside git).
+- **Active Routing:** balanced (Sonnet lead; Sonnet workers for Tracks A, B and C, merged C, B, A)
+- **Checks Run:** `check.py --all` PASS at `34ff4a7`, with the engine frozen from that code (smoke ok; 84,238,138 bytes, 84,109,638 before): engine 3880 passed, 2 skipped (3331, 2 before); UI 804 (742); types, kb, build; Rust 2 passed. With the owner's designs: 3925 passed, 1 skipped (copies removed). The first `--all` failed one older speed test (6.04 s of 6) on a busy PC; it takes 2.2 s alone, as on `fad4f26`. No stitch snapshot from before Phase 8 changed.
+- **What Changed:** Lace fill (reuses Phase 7's `lattice.py`, adding only `route_search`) with the wash-away checks and 2 presets; 3D puff; patches; applique sets, partial cover, open edges; hoop positions; stickers; center-out; basting Margin; 3 samples. Fixed: re-saving a file with a stop before a color change sewed a later color wrong (patches, and the older Stop here); a check of the biggest lace took 108 s, now 15 s.
+- **Decisions:** 1 no FCM (P8-B6 in BACKLOG, L-051; P8-B3 built); 2 PE550D 4 x 6.75" hoop built, unverified (L-053); 3 no stop for foam (L-052); 4 three samples; 5 workers on `phase-08/*`. Planner: each position file framed by two needle-up moves; refuse only outside every full field.
+- **Deviations and choices** (each in spec section 12):
+  - Lace is one FillPattern with `parts` and its own line cutter. Limits: 150,000 stitches and lattice lines, 2,000 separate bits.
+  - The lace border check also checks holes (a card per lace, at most five).
+  - Between its two caps, puff runs along its holding run again.
+  - A border is left out only under what really hides it; gaps under 3 mm sew through; cut ends reach 1.5 mm under.
+  - A patch edge outside 2.5 to 6 mm warns instead of being refused.
+  - A stitch goes to the nearest center among the position fields that hold it.
+  - Position corner moves go by a third corner in JEF and DST; VP3 gets none.
+  - Stickers offer "Each hooping" only when Save for machine would split.
+  - The checks don't flag a puff's or patch edge's own short steps, or puff's own layers as too much thread.
+  - Machine files get one stitch between a stop and a stop or color change right after it.
+  - The golden test compares stitch colors; trims right after a stop don't count; a JEF source with stops is compared by pauses.
+- **Unproven until Phase 15:** lace and its checks, puff, the patch edge, applique sets, position offsets and corner moves, stickers, center-out.
+- **Tried in the app** (preview, scratch data): lace checks, puff panel, Make a patch, a 3-heart set, hoop positions and Save window, sticker sheet, center-out, open edges. Not tried: desktop app, saving from the app, paper. Older bug found (BACKLOG): selecting a satin from broken-apart True satin lettering blanks the app.
 - **Blocked On Human:** nothing for Phase 8. Older: P6-A1 and P4-A1 patent checks; tag v1.0.1; AI tracing download check; photo stitch (Phase 9).
-- **Next Action:** after the merge, the Phase 8 build from `docs/phases/PHASE-08-specialty-in-the-hoop.md` in a fresh session.
+- **Next Action:** Phase 8 audit (phase gate), then publish on the owner's yes.

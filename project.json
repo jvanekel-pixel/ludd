@@ -35,9 +35,9 @@
   },
   "phase": 8,
   "status": "active",
-  "nextAction": "Phase 8 (specialty and in-the-hoop) build from docs/phases/PHASE-08-specialty-in-the-hoop.md in a fresh session, once Phase 7 is merged; its owner decisions were answered on 2026-11-27",
+  "nextAction": "Phase 8 audit (phase gate) of branch claude/phase-08-specialty-8ca14a (built, not pushed), then publish on the owner's yes",
   "blockedOnHuman": null,
-  "lastSessionAt": "2026-11-28T07:10:00Z",
+  "lastSessionAt": "2026-11-28T23:00:09Z",
   "health": {
     "tests": "passing",
     "build": "passing",
