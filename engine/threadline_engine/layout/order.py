@@ -15,6 +15,7 @@ from typing import Any, Callable
 
 import pyembroidery as pe
 
+from .. import quality_fsl
 from . import appliques, joins
 from .model import M, Block, _thread_key
 from .objects import OBJECT_KINDS
@@ -27,6 +28,7 @@ class _Piece:
     ends: tuple | None  # its first and last needle point, mm
     recs: list[tuple]  # its stitching (x, y, command); a branch's or set's with its joins
     sew_last: bool
+    area: Any = None  # a lace's stitched area (quality_fsl.lace_area)
 
     @property
     def box(self) -> tuple[float, float, float, float] | None:
@@ -78,7 +80,8 @@ def _pieces(r: Rendered, items: list) -> list[_Piece]:
             pts = own.get(k) or []
             ends = ((pts[0][0] / 10, pts[0][1] / 10), (pts[-1][0] / 10, pts[-1][1] / 10)) if pts else None
             recs = [(x, y, pe.STITCH) for x, y in pts]
-        pieces.append(_Piece(list(members), ends, recs, any(items[m].get("sew_last") for m in members)))
+        area = quality_fsl.lace_area(items[k]) if last == k and quality_fsl.is_lace(items[k]) else None
+        pieces.append(_Piece(list(members), ends, recs, any(items[m].get("sew_last") for m in members), area))
         k = last + 1
     return pieces
 
@@ -96,7 +99,8 @@ def _overlaps(pieces: list[_Piece]) -> Callable[[int, int], bool]:
             return False
         for p in (a, b):
             if p not in shapes:
-                shapes[p] = Block({}, [[x, y, c, pieces[p].items[0], 0] for x, y, c in pieces[p].recs])
+                shapes[p] = Block({}, [[x, y, c, pieces[p].items[0], 0] for x, y, c in pieces[p].recs],
+                                  area=pieces[p].area)
         if not shapes[a].recs or not shapes[b].recs:
             return True
         return joins._blocks_overlap(shapes[a], shapes[b])  # read from joins, so a test can replace it there

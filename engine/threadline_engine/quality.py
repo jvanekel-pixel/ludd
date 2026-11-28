@@ -53,15 +53,15 @@ def _segments(pattern: pe.EmbPattern) -> tuple[np.ndarray, np.ndarray]:
     return np.array(segs, dtype=float).reshape(-1, 4), np.array(pts, dtype=float).reshape(-1, 2)
 
 
-def _relaxed_segments(pattern: pe.EmbPattern, item_of: list[int], relaxed: set[int]) -> np.ndarray:
-    """Which of the segments _segments() finds, in its order, belong to the items in `relaxed`."""
+def _segments_of(pattern: pe.EmbPattern, item_of: list[int] | None, items: set[int] | None) -> np.ndarray:
+    """Which of the segments _segments() finds, in its order, belong to the items in `items`."""
     out = []
     started = False
     for i, (_, _, cmd) in enumerate(pattern.stitches):
         c = cmd & pe.COMMAND_MASK
         if c == pe.STITCH:
             if started:
-                out.append(i < len(item_of) and item_of[i] in relaxed)
+                out.append(bool(items) and item_of is not None and i < len(item_of) and item_of[i] in items)
             started = True
         elif c == pe.END:
             break
@@ -79,20 +79,26 @@ def _grid(segs: np.ndarray, pts: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
     h = int(math.ceil((ally.max() - y0) / CELL_MM)) + 2
     cover = np.zeros((h, w))
     hits = np.zeros((h, w))
-    if len(segs):
-        lengths = np.hypot(segs[:, 2] - segs[:, 0], segs[:, 3] - segs[:, 1])
-        # Sample each stitch every quarter cell and spread its length over the samples.
-        n = np.maximum(1, np.ceil(lengths / (CELL_MM / 4))).astype(int)
-        idx = np.repeat(np.arange(len(segs)), n)
-        t = (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n) + 0.5) / np.repeat(n, n)
-        sx = segs[idx, 0] + (segs[idx, 2] - segs[idx, 0]) * t
-        sy = segs[idx, 1] + (segs[idx, 3] - segs[idx, 1]) * t
-        cx = ((sx - x0) / CELL_MM).astype(int)
-        cy = ((sy - y0) / CELL_MM).astype(int)
-        np.add.at(cover, (cy, cx), (lengths / n)[idx])
+    _lay(cover, segs, x0, y0)
     if len(pts):
         np.add.at(hits, (((pts[:, 1] - y0) / CELL_MM).astype(int), ((pts[:, 0] - x0) / CELL_MM).astype(int)), 1)
     return cover / (CELL_MM * CELL_MM), hits / (CELL_MM * CELL_MM), x0, y0
+
+
+def _lay(cover: np.ndarray, segs: np.ndarray, x0: float, y0: float) -> None:
+    """Adds each stitch's thread length (mm) to the grid squares it runs through."""
+    if not len(segs):
+        return
+    lengths = np.hypot(segs[:, 2] - segs[:, 0], segs[:, 3] - segs[:, 1])
+    # Sample each stitch every quarter cell and spread its length over the samples.
+    n = np.maximum(1, np.ceil(lengths / (CELL_MM / 4))).astype(int)
+    idx = np.repeat(np.arange(len(segs)), n)
+    t = (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n) + 0.5) / np.repeat(n, n)
+    sx = segs[idx, 0] + (segs[idx, 2] - segs[idx, 0]) * t
+    sy = segs[idx, 1] + (segs[idx, 3] - segs[idx, 1]) * t
+    cx = ((sx - x0) / CELL_MM).astype(int)
+    cy = ((sy - y0) / CELL_MM).astype(int)
+    np.add.at(cover, (cy, cx), (lengths / n)[idx])
 
 
 def _drawn_cells(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str], shape: tuple[int, int],
@@ -153,8 +159,10 @@ def _gap_shape(runs: list[list[tuple[float, float]]]):
     return hit
 
 
-def _gaps(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str]) -> list[dict[str, Any]]:
-    """Objects that nearly touch: pull-in opens a line of bare fabric between them."""
+def _gaps(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str],
+          areas: dict[int, Any] | None = None) -> list[dict[str, Any]]:
+    """Objects that nearly touch: pull-in opens a line of bare fabric between them. `areas`: shapes
+    whose stitched area is given (a lace, open all over), not worked out from their stitches."""
     lines: dict[int, list[list[tuple[float, float]]]] = {}
     run: list[tuple[float, float]] = []
     run_item = -1
@@ -170,7 +178,7 @@ def _gaps(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str]) -> 
         lines.setdefault(run_item, []).append(run)
     if len(lines) < 2:
         return []
-    shapes = {item: _gap_shape(runs) for item, runs in lines.items()}
+    shapes = {item: areas[item] if areas and item in areas else _gap_shape(runs) for item, runs in lines.items()}
     out = []
     keys = sorted(shapes)
     # Only neighbours are compared (a spatial index), so designs with hundreds of shapes are checked too.
@@ -197,9 +205,14 @@ def _gaps(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str]) -> 
 
 
 def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[int, str] | None = None,
-          heatmap: bool = False, relaxed_long: set[int] | None = None) -> dict[str, Any]:
+          heatmap: bool = False, relaxed_long: set[int] | None = None, meant_short: set[int] | None = None,
+          meant_dense: set[int] | None = None, areas: dict[int, Any] | None = None) -> dict[str, Any]:
     """`relaxed_long`: items (3D puff satins) whose stitches may be up to 10.5 mm before the
-    long-stitch check speaks."""
+    long-stitch check speaks. `meant_short`: items (3D puff satins and patch edges) whose very
+    short steps along their edges are how they are sewn, so the short-stitch card leaves them out.
+    `meant_dense`: items (3D puff satins) whose own layers (cutting caps under the satin, two
+    columns meeting) aren't too much thread; where other stitching is there too, they count.
+    `areas`: the stitched area of shapes given whole (a lace), for the almost-touch check."""
     segs, pts = _segments(pattern)
     checks: list[dict[str, Any]] = []
     result: dict[str, Any] = {"checks": checks}
@@ -213,7 +226,12 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
     # often have them and sew fine, and there's nothing to change in them here. Anything drawn in
     # LUDD (shapes, lettering) that takes part still gets the warning.
     mine = _drawn_cells(pattern, item_of, names, cover.shape, x0, y0) if item_of is not None and names is not None else None
-    dense = _open3(cover > DENSE_MM_PER_MM2)
+    over = cover > DENSE_MM_PER_MM2
+    if meant_dense and item_of is not None and len(segs):
+        rest = np.zeros_like(cover)  # everything else's thread
+        _lay(rest, segs[~_segments_of(pattern, item_of, meant_dense)], x0, y0)
+        over &= ~((cover > 0) & (rest == 0))
+    dense = _open3(over)
     if dense.sum() >= 3:
         area = int(dense.sum() * CELL_MM * CELL_MM)
         if mine is None or (dense & mine).any():
@@ -248,6 +266,8 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
     if len(segs):
         lengths = np.hypot(segs[:, 2] - segs[:, 0], segs[:, 3] - segs[:, 1])
         short = (lengths > 1e-6) & (lengths < SHORT_MM)
+        if meant_short:
+            short &= ~_segments_of(pattern, item_of, meant_short)
         if short.sum() > SHORT_COUNT:
             k = int(np.argmax(short))
             checks.append(_check(
@@ -256,7 +276,7 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
                 "In a stitch file, Remove tiny stitches takes them out. In shapes you drew, use a longer "
                 "stitch length or leave out tiny details.",
                 [round(float(segs[k, 2]), 2), round(float(segs[k, 3]), 2)]))
-        relaxed = (_relaxed_segments(pattern, item_of, relaxed_long) if relaxed_long and item_of is not None
+        relaxed = (_segments_of(pattern, item_of, relaxed_long) if relaxed_long
                    else np.zeros(len(segs), dtype=bool))
         long_ = lengths > np.where(relaxed, RELAXED_LONG_MM, LONG_MM) + LONG_TOLERANCE_MM
         if long_.any():
@@ -272,7 +292,7 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
                 "Stitches longer than about 7 mm lie loose on top, catch on fingers and washing, and pull out.",
                 fix, [round(float(segs[k, 0] + segs[k, 2]) / 2, 2), round(float(segs[k, 1] + segs[k, 3]) / 2, 2)]))
     if item_of is not None and names:
-        checks += _gaps(pattern, item_of, names)
+        checks += _gaps(pattern, item_of, names, areas)
 
     if heatmap:
         # 0..255 where 255 is twice the "too dense" limit; the UI colors it.

@@ -73,6 +73,10 @@ def render(layout: dict[str, Any]) -> Rendered:
             if it.get("sew_last"):
                 for blk in blocks:
                     blk.sew_last = True
+            if quality_fsl.is_lace(it):
+                area = quality_fsl.lace_area(it)
+                for blk in blocks:
+                    blk.area = area
             # A shape measures as itself, whatever a pass left out of it: the size boxes, the
             # selection and alignment use these bounds, and a typed width resizes from them.
             measured = blocks
@@ -241,11 +245,17 @@ def _names(r: Rendered) -> dict[int, str]:
 
 def design_checks(layout: dict[str, Any], rendered: "Rendered", heatmap: bool = False) -> dict[str, Any]:
     """The quality checks as this design calls for them (check() and the export preview): a 3D puff
-    satin's stitches may be up to 10.5 mm before the long-stitch check speaks, and on a fabric that
-    washes away (freestanding lace) the lace must hold together (quality_fsl)."""
-    puff = {i for i, it in enumerate(layout.get("items") or [])
-            if it.get("kind") == "satin" and (it.get("params") or {}).get("puff")}
-    out = quality.check(rendered.pattern, rendered.item_of, _names(rendered), heatmap, relaxed_long=puff)
+    satin's stitches may be up to 10.5 mm before the long-stitch check speaks; a puff satin's or
+    patch edge's very short edge steps are how it is sewn; a puff satin's own layers aren't too
+    much thread; and on a fabric that washes away (freestanding lace) the lace must hold together
+    (quality_fsl)."""
+    items = layout.get("items") or []
+    satins = {i: it.get("params") or {} for i, it in enumerate(items) if it.get("kind") == "satin"}
+    puff = {i for i, p in satins.items() if p.get("puff")}
+    merrow = {i for i, p in satins.items() if p.get("merrow")}
+    laces = {i: quality_fsl.lace_area(it) for i, it in enumerate(items) if quality_fsl.is_lace(it)}
+    out = quality.check(rendered.pattern, rendered.item_of, _names(rendered), heatmap, relaxed_long=puff,
+                        meant_short=puff | merrow, meant_dense=puff, areas=laces)
     out["checks"] += quality_fsl.lace_checks(layout, rendered)
     for c in out["checks"]:
         if "item" in c and 0 <= c["item"] < len(rendered.items):

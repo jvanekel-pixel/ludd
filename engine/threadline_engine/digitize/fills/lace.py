@@ -47,10 +47,12 @@ ON_LINE_MM = 0.002  # a point this near a line is on it
 EDGE_PIECE_MM = 3.0  # edges are given to the route search in pieces at most this long
 WARN_STITCHES = 60_000  # a bigger lace says it is a very long sew-out
 # Limits, each checked by a count before the work it guards. The slowest designs they let through,
-# far bigger than any hoop, fill in under a minute.
+# far bigger than any hoop, fill in 10 to 20 s on a 2026 desktop PC (longer when it is busy), so
+# they stay within the app's 60 s wait on a slower one.
 MAX_OUTLINE_POINTS = 20_000  # points along the shape's edges (curves: one about every 0.25 mm, some 5 m)
-MAX_LATTICE_LINES = 250_000  # lines from crossing to crossing over the shape's box, before any are laid
-MAX_SEPARATE_PARTS = 3_000  # parts of the lattice apart, and edges to run, before any route is searched
+MAX_LATTICE_LINES = 150_000  # lines from crossing to crossing over the shape's box, before any are laid
+MAX_SEPARATE_PARTS = 2_000  # parts of the lattice apart, and edges to run, before any route is searched
+MAX_LACE_STITCHES = 150_000  # estimated; lace takes much longer to lay out than other fills' 400,000
 
 
 def _stitch(params) -> float:
@@ -89,7 +91,7 @@ def _refuse_too_big(shapes: Sequence, params) -> None:
     """Refused before anything is laid out: edges too detailed to follow, a lattice far bigger than
     any design (a long sliver has a small area but a lattice over its whole box), or too many
     stitches."""
-    from ..stitches import MAX_STITCHES, DigitizeError
+    from ..stitches import DigitizeError
 
     points = sum(len(ring.coords) for shape in shapes for ring in [shape.exterior, *shape.interiors])
     if points > MAX_OUTLINE_POINTS:  # (curves are followed about every 0.25 mm)
@@ -103,7 +105,7 @@ def _refuse_too_big(shapes: Sequence, params) -> None:
         raise DigitizeError(f"This lace would need a lattice of about {lines:,} lines, far more than any design. "
                             "Make it smaller, or use bigger cells.")
     about = sum(estimate(shape, params) for shape in shapes)
-    if about > MAX_STITCHES:
+    if about > MAX_LACE_STITCHES:
         raise DigitizeError(f"This lace would need about {about:,.0f} stitches, far more than any design. "
                             "Make it smaller, or use bigger cells.")
 

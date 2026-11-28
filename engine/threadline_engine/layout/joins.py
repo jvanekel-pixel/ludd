@@ -69,7 +69,10 @@ COVER_CLOSE_MM = 0.35  # half the widest gap between rows that still counts as c
 def _cover(block: Block):
     """Where a block's stitches will cover the fabric: its stitch lines thickened so neighbouring
     rows join, then shrunk back (a little further, to stay well inside). Cached by the stitches;
-    None when there's nothing usable (a single line covers nothing; a broken outline is skipped)."""
+    None when there's nothing usable (a single line covers nothing; a broken outline is skipped)
+    and for a lace, which is open: it hides nothing."""
+    if block.area is not None:
+        return None
     pts = [(r[0], r[1]) for r in block.recs if r[2] == pe.STITCH]
     if len(pts) < 3:
         return None
@@ -150,7 +153,10 @@ _footprint_cache: dict[bytes, Any] = {}
 
 
 def _footprint(block: Block):
-    """Where a block's thread lies (its stitch lines, a thread wide). Cached by the stitches."""
+    """Where a block's thread lies (its stitch lines, a thread wide). Cached by the stitches. A
+    lace's is its whole outline: its lines run all over it, and closing them up takes seconds."""
+    if block.area is not None:
+        return block.area
     pts = [(r[0], r[1]) for r in block.recs if r[2] == pe.STITCH]
     key = hashlib.sha1(str(pts).encode()).digest()
     if key in _footprint_cache:

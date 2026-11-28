@@ -184,10 +184,40 @@ def _ascii(s: str | None) -> str | None:
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
 
 
+def _keep_stops_apart(pattern: pe.EmbPattern) -> pe.EmbPattern:
+    """A stop with another stop or a color change right after it (or right before it), with
+    nothing sewn between them, gets one stitch there, where the needle stands: after a patch's base
+    before another color, or your own Stop here at the end of a color. PES and JEF store a stop as
+    a change to the same color, and a reader can't tell such a pair apart; saving that file again
+    then sews a later color in the wrong thread."""
+    spots: list[int] = []  # the first of each such pair
+    first: int | None = None  # the last color step with nothing sewn since
+    for i, (_, _, cmd) in enumerate(pattern.stitches):
+        c = cmd & pe.COMMAND_MASK
+        if c in (pe.COLOR_CHANGE, pe.STOP):
+            if first is not None and pe.STOP in (c, pattern.stitches[first][2] & pe.COMMAND_MASK):
+                spots.append(first)
+            first = i
+        elif c not in (pe.JUMP, pe.TRIM):
+            first = None
+    if not spots:
+        return pattern
+    after = set(spots)
+    p = pattern.copy()
+    out: list[list] = []
+    for i, st in enumerate(p.stitches):
+        out.append(st)
+        if i in after:
+            out.append([st[0], st[1], pe.STITCH])
+    p.stitches = out
+    return p
+
+
 def _for_format(pattern: pe.EmbPattern, ext: str, keep_outline: bool = False) -> pe.EmbPattern:
     """A copy adjusted for the writer of `ext` (the original is never changed). `keep_outline`: the
     outline of every record, moves too, is where the design goes (a hoop position's file, framed by
     two needle-up moves: split.keep_place)."""
+    pattern = _keep_stops_apart(pattern)
     if ext == "pes" and any(not (s or "").isascii() for t in pattern.threadlist
                             for s in (t.description, t.catalog_number, t.brand, t.chart)):
         # pyembroidery writes a thread name's length in characters but its bytes in UTF-8, so one

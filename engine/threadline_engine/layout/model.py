@@ -54,6 +54,7 @@ class Block:
     original: dict[str, str] | None = None  # the file's thread, before any recolor
     digitized: bool = False  # from a drawn object (not a stitch file)
     sew_last: bool = False  # a shape that sews last (a patch's edge): Sort colors never moves it earlier
+    area: Any = None  # a lace's stitched area (quality_fsl.lace_area): its stitches are open
 
 
 def _thread_dict(t: pe.EmbThread | None) -> dict[str, str]:

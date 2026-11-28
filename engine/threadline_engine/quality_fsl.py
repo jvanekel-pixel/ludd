@@ -28,6 +28,7 @@ import shapely
 
 from . import fabrics
 from .digitize import stitches as dz
+from .digitize.fills import lace as lace_fill
 from .digitize.fills.motif import edge_rings
 from .digitize.paths import Point, cumulative, dist, flatten, point_at
 from .quality import _check
@@ -309,13 +310,23 @@ def _border_fix(name: str, outer: bool, holes: int) -> str:
     return f"Draw a satin along {edge}, 2.5 mm or wider (Shift+B borders only the outer edge)."
 
 
-def _is_lace(item: dict) -> bool:
+def is_lace(item: dict) -> bool:
     return item.get("kind") == "fill" and (item.get("params") or {}).get("pattern") == "lace"
+
+
+def lace_area(item: dict) -> Any:
+    """A lace fill's stitched area: its outline, holes and all, grown as far as its lines reach past
+    it. Whatever needs to know where a lace's thread lies takes this instead of closing up its
+    stitches: that makes a hole of every cell, which takes seconds at hoop size and most of a minute
+    on a big one."""
+    g = _placed(item).get("geometry") or {}
+    parts = dz.fill_parts(g.get("outline") or [], g.get("holes") or [])
+    return shapely.union_all(parts).buffer(lace_fill.REACH_MM, quad_segs=2)
 
 
 def _borders(items: list, sewn: set[int], names: dict[int, str]) -> list[dict[str, Any]]:
     """fsl_border: one for each lace fill whose edge is held less than 90%."""
-    lace = [i for i, item in enumerate(items) if i in sewn and _is_lace(item)]
+    lace = [i for i, item in enumerate(items) if i in sewn and is_lace(item)]
     if not lace:
         return []
     segments, reach = _holds(items, sewn)

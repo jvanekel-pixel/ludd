@@ -8,10 +8,10 @@ from typing import Any
 
 import pyembroidery as pe
 
-from .. import design, fabrics, profiles, quality, split
+from .. import design, fabrics, profiles, split
 from ..prepare import Options, prepare, write_settings
 from .model import LayoutError
-from .render import _names, render
+from .render import design_checks, render
 
 
 # ---------------------------------------------------------------- splitting across hoopings
@@ -139,7 +139,7 @@ def preview_export(layout: dict[str, Any], options: dict[str, Any] | None, ext: 
     pattern, report = prepare(r.pattern, opts, ext)
     report["warnings"] = _one_file_checks(pattern, opts, report["warnings"])
     # The quality checks belong in the last look before saving for the machine.
-    report["warnings"] = report["warnings"] + quality.check(r.pattern, r.item_of, _names(r))["checks"]
+    report["warnings"] = report["warnings"] + design_checks(layout, r)["checks"]
     report["fabric_advice"] = fabrics.advice(layout.get("fabric"))
     return {**report, **design.summarize(pattern)}
 
