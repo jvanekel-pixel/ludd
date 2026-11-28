@@ -1,10 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { basename, commit, exportOptions, previewExport, saveExport, sortFormats, splitPlan, type SplitPlan } from "../actions";
+import { tooBigForOneField } from "../canvas/hoopPositions";
 import { defaultCutStops, defaultFormat, hoopFit } from "../design/machine";
 import type { CutStops, ExportReport } from "../design/types";
 import { hasRecolors, scaleDesign, shrinkToFit } from "../design/layout";
 import type { Layout } from "../design/types";
+import { lastSplit } from "../feat/stickers";
 import { selectHoop, selectLayout, selectMachine, useStore } from "../store";
+
+/** A split plan; for a hoop with positions, each part's position and the label its file gets. */
+type PartsPlan = Omit<SplitPlan, "sections"> & {
+  positions?: boolean;
+  sections: (SplitPlan["sections"][number] & { name?: string; label?: string })[];
+};
+
+/** "This hoop sews in 3 positions. LUDD saves one file for each: …": `used`, the positions this
+ *  design needs, in the order they sew. */
+function positionsSentence(total: number, used: string[]): string {
+  const each = used.length === total ? "LUDD saves one file for each" : `LUDD saves a file for each of the ${used.length} this design needs`;
+  const [first, ...rest] = used;
+  const then = rest.length ? `, then at ${rest.join(", then at ")}` : "";
+  return `This hoop sews in ${total} positions. ${each}: attach the hoop at ${first} for the first${then}.`;
+}
 
 /** Plain-words list of what's different from the original file(s). */
 function describeEdits(l: Layout): string[] {
@@ -23,8 +40,9 @@ function describeEdits(l: Layout): string[] {
 const LEVEL_ICON = { error: "⛔", warning: "⚠️", info: "ℹ️" } as const;
 const SPLIT_COLORS = ["#2b7bd6", "#e0218a", "#2f8f4e", "#e08a00"];
 
-/** A small map of the hoopings: each sewing window, numbered, the design's outline and the pink crosses. */
-function SplitMap({ plan, bounds }: { plan: SplitPlan; bounds: [number, number, number, number] | null }) {
+/** A small map of the hoopings (or a hoop's positions): each sewing window, numbered or named,
+ *  the design's outline and the pink crosses. */
+function SplitMap({ plan, bounds }: { plan: PartsPlan; bounds: [number, number, number, number] | null }) {
   const ws = plan.sections.map((s) => s.window_mm);
   const x0 = Math.min(...ws.map((w) => w[0]));
   const y0 = Math.min(...ws.map((w) => w[1]));
@@ -32,7 +50,7 @@ function SplitMap({ plan, bounds }: { plan: SplitPlan; bounds: [number, number, 
   const y1 = Math.max(...ws.map((w) => w[3]));
   const pad = 4;
   return (
-    <svg className="split-map" viewBox={`${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`} role="img" aria-label={`${plan.sections.length} hoopings`}>
+    <svg className="split-map" viewBox={`${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`} role="img" aria-label={`${plan.sections.length} ${plan.positions ? "positions" : "hoopings"}`}>
       {bounds && <rect x={bounds[0]} y={bounds[1]} width={bounds[2] - bounds[0]} height={bounds[3] - bounds[1]} className="design" />}
       {plan.sections.map((s, i) => {
         const [a, b, c, d] = s.window_mm;
@@ -41,7 +59,7 @@ function SplitMap({ plan, bounds }: { plan: SplitPlan; bounds: [number, number, 
           <g key={i}>
             <rect x={a} y={b} width={c - a} height={d - b} fill={color} fillOpacity={0.08} stroke={color} strokeWidth={1.2} />
             <text x={a + 4} y={b + 14} fill={color} fontSize={13} fontWeight={700}>
-              {i + 1}
+              {plan.positions ? s.name : i + 1}
             </text>
           </g>
         );
@@ -73,7 +91,8 @@ export function ExportDialog() {
   const [split, setSplit] = useState(true);
   const [splitSmall, setSplitSmall] = useState(false); // only a little too big: split only if asked
   const [overlap, setOverlap] = useState(10);
-  const [plan, setPlan] = useState<SplitPlan | null>(null);
+  const [plan, setPlan] = useState<PartsPlan | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
   const setSplitPreview = useStore((s) => s.setSplitPreview);
 
   // Reset to the machine's recommended settings each time the dialog opens.
@@ -108,13 +127,19 @@ export function ExportDialog() {
     };
   }, [open, design, ext, cut, machine, hoop, layout]);
 
-  const tooBig = !!design && !!hoop && hoopFit(design.info, hoop) === "too_big";
+  // A hoop with positions: a design bigger than every position is only ever saved one file per
+  // position (never as one file the machine can't sew whole).
+  const positions = hoop?.positions;
+  const needsPositions = !!design && !!hoop && tooBigForOneField(design.info, hoop);
+  const tooBig = !!design && !!hoop && !positions && hoopFit(design.info, hoop) === "too_big";
   // Only a little too big: making it slightly smaller is the simple fix, so it's offered first.
   const shrink = tooBig && design && hoop ? shrinkToFit(design.info, hoop) : null;
-  const splitting = tooBig && (shrink === null ? split : splitSmall);
+  const splitting = needsPositions || (tooBig && (shrink === null ? split : splitSmall));
+  const blocked = needsPositions && !plan?.positions; // until the positions are worked out
 
   // Too big for the hoop: work out the hoopings, and show them on the canvas.
   useEffect(() => {
+    setPlanError(null);
     if (!open || !splitting) {
       setPlan(null);
       setSplitPreview(null);
@@ -123,12 +148,17 @@ export function ExportDialog() {
     let stale = false;
     const t = setTimeout(() => {
       splitPlan(overlap)
-        .then((p) => {
+        .then((p: PartsPlan) => {
           if (stale) return;
           setPlan(p);
           setSplitPreview(p.sections.map((s) => ({ window_mm: s.window_mm, marks: s.marks })));
         })
-        .catch((err: unknown) => !stale && setPreviewError(err instanceof Error ? err.message : String(err)));
+        .catch((err: unknown) => {
+          if (stale) return;
+          setPlan(null);
+          setSplitPreview(null);
+          setPlanError(err instanceof Error ? err.message : String(err));
+        });
     }, 150);
     return () => {
       stale = true;
@@ -137,13 +167,16 @@ export function ExportDialog() {
   }, [open, splitting, overlap, design, hoop, setSplitPreview]);
 
   const run = async () => {
+    if (blocked) return;
     setBusy(true);
     try {
       const r = await saveExport(exportOptions(cut), ext, splitting ? { overlap_mm: overlap } : undefined);
       if (r) {
+        if (splitting && !positions) lastSplit.overlap_mm = overlap;
         setOpen(false);
         const stops = r.stops_added ? ` with ${r.stops_added} cut-stops` : "";
-        const what = r.paths && r.paths.length > 1 ? `${r.paths.length} files, one per hooping (${basename(r.paths[0])}…)` : basename(r.path);
+        const part = (r as { positions?: boolean }).positions ? "position" : "hooping";
+        const what = r.paths && r.paths.length > 1 ? `${r.paths.length} files, one per ${part} (${basename(r.paths[0])}…)` : basename(r.path);
         notify({ kind: "info", text: `Saved ${what}${stops}` });
       }
     } catch (err) {
@@ -155,10 +188,14 @@ export function ExportDialog() {
 
   const writable = sortFormats(formats?.write ?? [{ ext: "pes", description: "" }]);
   const machineFormats = new Set(machine?.formats ?? []);
-  const problems = report?.warnings.filter((w) => w.level !== "info" && w.code !== "hoop_too_big") ?? [];
+  const problems =
+    report?.warnings.filter((w) => w.level !== "info" && w.code !== "hoop_too_big" && !(splitting && w.code === "hoop_positions")) ?? [];
   const notes = report?.warnings.filter((w) => w.level === "info" && w.code !== "stops_added") ?? [];
   const hasErrors = report?.warnings.some((w) => w.level === "error" && !(splitting && w.code === "hoop_too_big")) ?? false;
   const fit = design && hoop ? hoopFit(design.info, hoop) : null;
+  const parts = plan?.positions ? plan.sections : null;
+  const fitClass = needsPositions ? (planError ? "bad" : "warn") : fit === "too_big" ? (splitting ? "warn" : "bad") : fit === "rotate" ? "warn" : "good";
+  const bigForPosition = needsPositions && `Bigger than one position of the ${hoop?.name} hoop${parts ? `: sews in ${parts.length} positions` : ""}`;
   const edits = layout ? describeEdits(layout) : [];
   const stops = report?.stops_added ?? 0;
   const cutsOnlyAtColors = machine?.cuts === "color_change";
@@ -176,8 +213,10 @@ export function ExportDialog() {
       <h2>Save for {machine ? `your ${machine.name}` : "your machine"}</h2>
 
       <ul className="summary">
-        <li className={`ok-${fit === "too_big" ? (splitting ? "warn" : "bad") : fit === "rotate" ? "warn" : "good"}`}>
-          {fit === "too_big"
+        <li className={`ok-${fitClass}`}>
+          {bigForPosition
+            ? bigForPosition
+            : fit === "too_big"
             ? splitting && plan
               ? `Bigger than the ${hoop?.name} hoop: sews in ${plan.sections.length} hoopings`
               : `Too big for the ${hoop?.name} hoop`
@@ -204,6 +243,22 @@ export function ExportDialog() {
           </label>
         </div>
       )}
+
+      {needsPositions && parts && positions && (
+        <div className="positions-plan">
+          <p>{positionsSentence(positions.length, parts.map((s) => s.name ?? ""))}</p>
+          <ul>
+            {parts.map((s) => (
+              <li key={s.label ?? s.name}>
+                name ({s.label ?? s.name}).{ext}
+              </li>
+            ))}
+          </ul>
+          <p className="hint">You choose the name; LUDD adds the position. Keep the fabric in the hoop: just move the hoop on the machine between them.</p>
+          <SplitMap plan={plan!} bounds={design ? design.info.bounds_mm : null} />
+        </div>
+      )}
+      {planError && <p className="error">{planError}</p>}
 
       {tooBig && shrink === null && (
         <label className="check big">
@@ -267,7 +322,7 @@ export function ExportDialog() {
             ))}
           </select>
         </label>
-        {splitting && (
+        {splitting && !positions && (
           <label className="slider">
             Overlap between hoopings <strong>{overlap} mm</strong>
             <input type="range" min={6} max={30} step={1} value={overlap} onChange={(e) => setOverlap(Number(e.target.value))} />
@@ -315,7 +370,7 @@ export function ExportDialog() {
         <button onClick={() => setOpen(false)} disabled={busy}>
           Cancel
         </button>
-        <button className="primary" onClick={run} disabled={busy || !design}>
+        <button className="primary" onClick={run} disabled={busy || !design || blocked}>
           {busy ? "Saving…" : hasErrors ? "Save anyway…" : "Save…"}
         </button>
       </div>

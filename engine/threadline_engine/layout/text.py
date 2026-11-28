@@ -4,7 +4,8 @@ A text is sewn in five steps: its letters are laid out (lettering.layout_text, c
 letters are changed (_apply_letter_edits), the extras are made from the letters (lettering.extras:
 a shadow before them; an outline and a frame after), each part is stitched (_part_stitches) and
 the parts are put into color blocks (_blocks), one for each run sewn in the same thread. Before
-stitching, each installed-font letter's underlay is chosen by the height it sews at (_as_sewn)."""
+stitching, each installed-font letter's underlay is chosen by the height it sews at (_as_sewn).
+The letters sew in the order they're laid out, or from the middle out (_sewing_order)."""
 
 from __future__ import annotations
 
@@ -198,15 +199,58 @@ def _text_parts(it: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str
         own = {k: mine[k] for k in ("start_mm", "end_mm") if dz._start_point(mine.get(k)) is not None}
         o = {**obj, "params": {**(obj.get("params") or {}), **own}} if own else obj
         out.append((turned(o), set(own)))
-    # Short jumps: each letter ends towards the next (unless its end was chosen).
-    for n, (o, own) in enumerate(out):
-        if "end_mm" not in own and n + 1 < len(out) and o.get("kind") == "fill":
-            ring = _letter_ring(out[n + 1][0])
+    # Short jumps: each letter ends towards the next sewn (unless its end was chosen).
+    sewn = (_sewing_order([o for o, _ in out], it)[0] if it.get("sew_order") == "center_out"
+            else list(range(len(out))))
+    for n, following in zip(sewn, sewn[1:]):
+        o, own = out[n]
+        if "end_mm" not in own and o.get("kind") == "fill":
+            ring = _letter_ring(out[following][0])
             if ring:
                 cx = sum(p[0] for p in ring) / len(ring)
                 cy = sum(p[1] for p in ring) / len(ring)
                 o["params"] = {**(o.get("params") or {}), "end_mm": [round(cx, 3), round(cy, 3)]}
     return [turned(o) for o in before], [o for o, _ in out], [turned(o) for o in after], list(warnings)
+
+
+def _sewing_order(letters: list[dict[str, Any]], it: dict[str, Any]) -> tuple[list[int], dict[int, tuple[int, int]]]:
+    """The order a text's letter parts sew in, as their numbers (places in `letters`, the layout's
+    order), and with sew_order "center_out" each part's (line, side): side 0 from the middle letter
+    to the end of its line, 1 from the letter before the middle back to the start.
+
+    Normally the layout's order, a stitched font's colors one after another. From the center out,
+    each color keeps its place (a run of parts sewn in one thread, and a stitched font's color),
+    and in it each line, the top one first, sews its letters middle .. last, then middle - 1 ..
+    first, with middle = ceil((count - 1) / 2) of the line's letters. A letter's parts stay
+    together, in their order."""
+    plain = sorted(range(len(letters)), key=lambda n: int(letters[n].get("color_index") or 0))
+    if it.get("sew_order") != "center_out":
+        return plain, {}
+    line_of = {n: int(o.get("line", 0)) for n, o in enumerate(letters)}
+    letter_of = {n: int(o.get("letter", n)) for n, o in enumerate(letters)}
+    lines: dict[int, set[int]] = {}
+    for n in range(len(letters)):
+        lines.setdefault(line_of[n], set()).add(letter_of[n])
+    place: dict[tuple[int, int], tuple[int, int]] = {}  # (line, letter) -> (side, its turn on the line)
+    for line, found in lines.items():
+        row = sorted(found)
+        middle = len(row) // 2  # ceil((count - 1) / 2)
+        for turn, letter in enumerate(row[middle:] + row[:middle][::-1]):
+            place[line, letter] = (0 if letter >= row[middle] else 1, turn)
+
+    def color(n: int) -> tuple:
+        return (int(letters[n].get("color_index") or 0),
+                _thread_key(_part_threads({"what": "letters", "part": letters[n]}, it)[0]))
+
+    out: list[int] = []
+    i = 0
+    while i < len(plain):
+        j = i + 1
+        while j < len(plain) and color(plain[j]) == color(plain[i]):
+            j += 1
+        out += sorted(plain[i:j], key=lambda n: (line_of[n], place[line_of[n], letter_of[n]][1]))
+        i = j
+    return out, {n: (line_of[n], place[line_of[n], letter_of[n]][0]) for n in out}
 
 
 def text_letters(it: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -223,15 +267,20 @@ def _part_stitches(o: dict[str, Any]) -> list:
 
 
 def _stitched_parts(before: list[dict[str, Any]], letters: list[dict[str, Any]], after: list[dict[str, Any]],
-                    chosen: dict[str, Any], fabric: str | None) -> tuple[list[dict[str, Any]], int]:
+                    chosen: dict[str, Any], fabric: str | None,
+                    order: tuple[list[int], dict[int, tuple[int, int]]] | None = None) -> tuple[
+        list[dict[str, Any]], int]:
     """Every part stitched, in sewing order, and how many were too small to stitch. Each fill
     starts at its edge nearest where the part before it ended (unless chosen); the shadow, the
-    letters and the outline each start afresh, so adding one doesn't change the others."""
+    letters and the outline each start afresh, so adding one doesn't change the others.
+    `order`: the letters' sewing order and sides (_sewing_order), from the center out."""
     out: list[dict[str, Any]] = []
     skipped = 0
+    sewn, sides = order or (range(len(letters)), {})
     for group, parts in (("before", before), ("letters", letters), ("after", after)):
         prev_end: tuple[float, float] | None = None
-        for n, part in enumerate(parts):
+        for n in sewn if group == "letters" else range(len(parts)):
+            part = parts[n]
             o = fabrics.apply(part, fabric)
             if (prev_end is not None and o.get("kind") == "fill" and dz._start_point((o.get("params") or {}).get("start_mm")) is None
                     and (group != "letters" or "start_mm" not in (chosen.get(str(n)) or {}))):
@@ -245,11 +294,12 @@ def _stitched_parts(before: list[dict[str, Any]], letters: list[dict[str, Any]],
             if sts:
                 prev_end = sts[-1]
             what = "letters" if group == "letters" else str(o.get("extra") or ("shadow" if group == "before" else "outline"))
-            out.append({"what": what, "index": n, "part": o, "recs": mm, "stitches": sts})
+            out.append({"what": what, "index": n, "part": o, "recs": mm, "stitches": sts,
+                        "side": sides.get(n) if group == "letters" else None})
     # A stitched font with several colors sews color by color across the whole text (a stable
-    # sort, so each color keeps the letters' order).
+    # sort, so each color keeps the letters' order). A given `order` already does.
     letters_at = [i for i, p in enumerate(out) if p["what"] == "letters"]
-    if any(out[i]["part"].get("color_index") for i in letters_at):
+    if order is None and any(out[i]["part"].get("color_index") for i in letters_at):
         ordered = sorted((out[i] for i in letters_at), key=lambda p: int(p["part"].get("color_index") or 0))
         for i, p in zip(letters_at, ordered):
             out[i] = p
@@ -297,6 +347,7 @@ def _blocks(sewn: list[dict[str, Any]], it: dict[str, Any], idx: int,
     runs: list[dict[str, Any]] = []
     parts: list[dict[str, Any]] = []
     run_slots: list[tuple[int, int | None]] = []  # (run, slot) for each letter part
+    side: tuple[int, int] | None = None  # the last letter part's (line, side), from the center out
     for p in sewn:
         o, mm = p["part"], p["recs"]
         thread, original, slot = _part_threads(p, it)
@@ -309,12 +360,16 @@ def _blocks(sewn: list[dict[str, Any]], it: dict[str, Any], idx: int,
             run = {"run": len(runs), "what": p["what"], "letters": [], "slots": []}
             runs.append(run)
         recs = blocks[-1].recs
+        # From the center out, the way back from the end of a line to before its middle is always
+        # one trimmed jump, however short.
+        back = bool(side and p.get("side") == (side[0], 1) and side[1] == 0)
+        side = p.get("side") or side
         if recs:
             last = next((r for r in reversed(recs) if r[2] == pe.STITCH), None)
             first = next((r for r in part if r[2] == pe.STITCH), None)
             if last and first:
                 d = math.hypot(first[0] - last[0], first[1] - last[1]) / 10
-                if d > dz.TRIM_TRAVEL_MM:
+                if d > dz.TRIM_TRAVEL_MM or (back and d > dz.MIN_STITCH_MM):
                     recs.append([last[0], last[1], pe.TRIM, idx, -1])
                 if d > dz.MIN_STITCH_MM:
                     recs.append([first[0], first[1], pe.JUMP, idx, -1])
@@ -354,7 +409,8 @@ def _text_block(it: dict[str, Any], idx: int, fabric: str | None = None) -> tupl
     t = Transform.from_dict(it.get("transform"))
     # Letters are stitched at the text's own origin and then moved, so moving or nudging text
     # reuses the cached stitches; turning, mirroring or resizing turns the stitch angle too.
-    sewn, skipped = _stitched_parts(before, letters, after, it.get("letters") or {}, fabric)
+    order = _sewing_order(letters, it) if it.get("sew_order") == "center_out" else None
+    sewn, skipped = _stitched_parts(before, letters, after, it.get("letters") or {}, fabric, order)
     blocks, parts, runs = _blocks(sewn, it, idx, t)
     if skipped:
         warnings = [*warnings, f"{skipped} tiny part{'s' if skipped > 1 else ''} of the letters were too small to stitch."]
@@ -376,7 +432,11 @@ def text_to_shapes(it: dict[str, Any]) -> dict[str, Any]:
     out = []
     for group, parts in (("before", before), ("letters", letters), ("after", after)):
         prev_end = None
-        for n, o in enumerate(parts):
+        # In the order they sew (from the center out, too), each keeping its own number.
+        order = (_sewing_order(parts, it)[0] if group == "letters" and it.get("sew_order") == "center_out"
+                 else range(len(parts)))
+        for n in order:
+            o = parts[n]
             # Each starts where the one before ended, as the lettering did (unless its start was chosen).
             if prev_end is not None and o.get("kind") == "fill" and (group != "letters" or "start_mm" not in (chosen.get(str(n)) or {})):
                 o = {**o, "params": {**(o.get("params") or {}), "start_mm": [round(prev_end[0], 3), round(prev_end[1], 3)]}}

@@ -12,12 +12,21 @@ from shapely.geometry import LineString
 from shapely.ops import unary_union
 
 from ..digitize import stitches as dz
-from .model import Block, LayoutError, Rec, Transform, _stitch_bounds
+from .model import Block, LayoutError, Rec, Transform, _mm, _stitch_bounds
 
 
 BASTING_STITCH_MM = 4.0
 BASTING_MIN_MM = 2.0  # the box keeps at least this far from the design, even to fit the hoop
+BASTING_MAX_MM = 20.0
+BASTING_MARGIN_MM = 5.0  # unless the layout says otherwise
 BASTING_THREAD = {"color": "#9e9e9e", "name": "Basting", "catalog": "", "brand": ""}
+
+
+def basting_margin(value: Any) -> float:
+    """How far the basting box sits from the design: the layout's margin kept to 2..20 mm, or the
+    usual 5 mm when it isn't a number."""
+    margin = None if value is None else _mm(value)
+    return min(max(BASTING_MARGIN_MM if margin is None else margin, BASTING_MIN_MM), BASTING_MAX_MM)
 
 
 def _basting(blocks: list[Block], margin_mm: float) -> Block | None:
@@ -34,7 +43,7 @@ def _basting(blocks: list[Block], margin_mm: float) -> Block | None:
     step = BASTING_STITCH_MM * 10
     recs: list[Rec] = [[x0, y0, pe.JUMP, -1, -1], [x0, y0, pe.STITCH, -1, -1]]
     for (ax, ay), (bx, by) in zip(corners, corners[1:]):
-        n = max(1, math.ceil(math.hypot(bx - ax, by - ay) / step))
+        n = max(1, math.ceil(round(math.hypot(bx - ax, by - ay) / step, 6)))  # the same on every computer
         for i in range(1, n + 1):
             recs.append([ax + (bx - ax) * i / n, ay + (by - ay) * i / n, pe.STITCH, -1, -1])
     recs.append([x0, y0, pe.TRIM, -1, -1])

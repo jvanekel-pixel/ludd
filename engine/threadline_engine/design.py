@@ -184,8 +184,10 @@ def _ascii(s: str | None) -> str | None:
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
 
 
-def _for_format(pattern: pe.EmbPattern, ext: str) -> pe.EmbPattern:
-    """A copy adjusted for the writer of `ext` (the original is never changed)."""
+def _for_format(pattern: pe.EmbPattern, ext: str, keep_outline: bool = False) -> pe.EmbPattern:
+    """A copy adjusted for the writer of `ext` (the original is never changed). `keep_outline`: the
+    outline of every record, moves too, is where the design goes (a hoop position's file, framed by
+    two needle-up moves: split.keep_place)."""
     if ext == "pes" and any(not (s or "").isascii() for t in pattern.threadlist
                             for s in (t.description, t.catalog_number, t.brand, t.chart)):
         # pyembroidery writes a thread name's length in characters but its bytes in UTF-8, so one
@@ -210,7 +212,8 @@ def _for_format(pattern: pe.EmbPattern, ext: str) -> pe.EmbPattern:
     if ext == "jef":
         # The JEF header describes the design as centred on the hoop (extents are half its size each
         # way), so put its centre there. Designs from many programs have their corner at (0, 0).
-        pts = [(x, y) for x, y, c in pattern.stitches if c & pe.COMMAND_MASK == pe.STITCH]
+        # A position's file (keep_outline) is centred by its whole outline, moves and all.
+        pts = [(x, y) for x, y, c in pattern.stitches if keep_outline or c & pe.COMMAND_MASK == pe.STITCH]
         if pts:
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             cx, cy = round((min(xs) + max(xs)) / 2), round((min(ys) + max(ys)) / 2)
@@ -221,9 +224,10 @@ def _for_format(pattern: pe.EmbPattern, ext: str) -> pe.EmbPattern:
     return pattern
 
 
-def write(pattern: pe.EmbPattern, dest: str | Path, extra: dict[str, Any] | None = None) -> None:
+def write(pattern: pe.EmbPattern, dest: str | Path, extra: dict[str, Any] | None = None,
+          keep_outline: bool = False) -> None:
     """Write a machine file. The file appears only when it's complete: a failure part-way leaves
-    whatever was there before untouched."""
+    whatever was there before untouched. `keep_outline`: see _for_format."""
     dest = Path(dest)
     ext = _ext(dest)
     if not ext:
@@ -238,7 +242,7 @@ def write(pattern: pe.EmbPattern, dest: str | Path, extra: dict[str, Any] | None
         raise DesignError(
             f"A PES file holds at most {PES_MAX_STEPS} color steps; this design has {color_steps(pattern)} "
             "(colors plus stops). Use fewer cut-stops (a longer minimum jump) or fewer colors.")
-    pattern = _for_format(pattern, ext)
+    pattern = _for_format(pattern, ext, keep_outline)
     # Stitches longer than the format allows are sewn in pieces (pyembroidery would otherwise jump
     # half way with the needle up and lay only half the stitch).
     settings = {"long_stitch_contingency": pe.CONTINGENCY_LONG_STITCH_SEW_TO, **WRITE_SETTINGS.get(ext, {}), **(extra or {})}

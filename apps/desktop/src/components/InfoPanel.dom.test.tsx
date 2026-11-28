@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => null, open: async () => null, message: async () => "Cancel" }));
 vi.mock("@tauri-apps/api/path", () => ({ resolveResource: async (p: string) => p }));
 
+import { whenIdle } from "../actions";
 import { newDoc } from "../design/layout";
 import type { Doc, ObjectItem } from "../design/types";
 import { heldCount, letGoNewest } from "../escape";
@@ -96,6 +97,49 @@ describe("Order & colors: a branch's shapes", () => {
     const arrows = (label: string) => rows.map((r) => r.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.disabled);
     expect(arrows("Sew earlier")).toEqual([true, false, false, false]);
     expect(arrows("Sew later")).toEqual([false, false, false, true]);
+  });
+});
+
+describe("Order & colors: the basting box (P8-C4)", () => {
+  it("the Basting box row has a Margin field", async () => {
+    const d = newDoc();
+    const layout = { ...d.layout, items: [fill("a")], basting: { enabled: true, margin_mm: 5, fit_mm: [100, 100] as [number, number] } };
+    const doc: Doc = { layout, images: [] };
+    const design = {
+      path: "", name: "x", format: "layout", threads: [{ color: "#9e9e9e", name: "Basting", brand: "", catalog: "" }],
+      blocks: [{ thread: 0, start: 0, end: 2, sources: [] }], records: { x: [0, 1], y: [0, 1], kind: [0, 0] },
+      info: { stitches: 2, jumps: 0, trims: 0, stops: 0, color_changes: 0, colors: 1, width_mm: 1, height_mm: 1, bounds_mm: [0, 0, 1, 1] },
+      items: [],
+    };
+    const engine = { call: vi.fn(async () => design) };
+    useStore.setState({ history: { past: [], present: doc, future: [] }, savedDoc: doc, selectedId: null, extraIds: [], units: "mm", design: design as never, engine: engine as never });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(<InfoPanel />));
+    const row = () => [...host!.querySelectorAll<HTMLElement>("li.added-row")].find((li) => li.textContent!.includes("Basting box"))!;
+    const field = () => [...row().querySelectorAll("label")].find((l) => l.textContent!.startsWith("Margin"))!.querySelector("input")!;
+    expect(field().value).toBe("5.0");
+    expect(row().textContent).toContain("mm");
+    const type = async (value: string) => {
+      const input = field();
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      await act(async () => {
+        input.focus();
+        set.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.blur();
+        await whenIdle();
+      });
+      return useStore.getState().history.present!.layout.basting;
+    };
+    expect(await type("12")).toEqual({ enabled: true, margin_mm: 12, fit_mm: [100, 100] });
+    expect(field().value).toBe("12.0");
+    expect((await type("30")).margin_mm).toBe(20);
+    expect((await type("25")).margin_mm).toBe(20); // held at 20: no change, and the box says so
+    expect(field().value).toBe("20.0");
+    expect((await type("0.5")).margin_mm).toBe(2);
+    expect(useStore.getState().history.past).toHaveLength(3); // each its own undo step
   });
 });
 

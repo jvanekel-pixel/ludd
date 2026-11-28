@@ -26,7 +26,26 @@
           "id": { "type": "string" },
           "name": { "type": "string" },
           "width_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Sewable width" },
-          "height_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Sewable height" }
+          "height_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Sewable height" },
+          "positions": {
+            "description": "A multi-position hoop: the fields the machine moves it between without re-hooping (2 to 8). The hoop's width_mm and height_mm are then the whole area they reach. Each field's center is measured from the hoop's center (x right, y down), the field must lie inside that area, and the ids must differ (LUDD checks both).",
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "x_mm", "y_mm", "width_mm", "height_mm"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S" },
+                "name": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S", "description": "Names its file: \"design (Top).pes\"" },
+                "x_mm": { "type": "number" },
+                "y_mm": { "type": "number" },
+                "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+                "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+                "rotate": { "type": "number", "enum": [0, 180], "description": "180: this position's file is sewn turned half a turn (0 if left out)" }
+              }
+            }
+          }
         }
       }
     },
