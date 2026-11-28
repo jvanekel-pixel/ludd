@@ -105,9 +105,10 @@ checks), so you rarely need to open one just to look.
   more) and LUDD projects (`.ludd`). You can also drag a file onto the window.
 - **Add design** (Ctrl+Shift+O): places another stitch file into the design you have open, to
   combine designs. Dragging a file onto an open design adds it, too.
-- **⋯ → Open a sample design** (Ctrl+Shift+E): five designs that come with LUDD, to try things
-  on (three of them also as PES and JEF files, which sew exactly like their projects). They open as new designs, so Save asks where to
-  keep yours.
+- **⋯ → Open a sample design** (Ctrl+Shift+E): eight designs that come with LUDD, to try things
+  on (six of them also as PES and JEF files, which sew exactly like their projects), among them a
+  freestanding **Lace ornament**, a **Puff letter** and a **Patch**. They open as new designs, so
+  Save asks where to keep yours.
 - **New** (Ctrl+N, or Shift+D as in Embrilliance): an empty design on the fabric you used last.
 
 ### Importing artwork (SVG, DXF, PDF)
@@ -177,6 +178,8 @@ opens anything a drawing links to.
   least the hoopings overlap each other (more overlap can mean one more hooping). Hoopings with
   nothing to sew are left out, and files already in the folder are never replaced ("name (1) 1 of
   2").
+- **A multi-position hoop?** Choose it beside the machine name (the PE550D has **4" × 6.75"
+  multi-position** built in; see *Hoops with positions* below).
 - The **stabilizer advice** for your fabric is shown at the bottom.
 - **PES files saved by LUDD before 13 October 2026** put the design off-center, so on a Brother
   machine it loaded shifted up and left, mostly off the hoop, and couldn't be moved back. Open the
@@ -186,10 +189,47 @@ opens anything a drawing links to.
   file can't hold more than 255 color steps (cut-stops count as steps), so LUDD says so before
   saving.
 
+### Hoops with positions
+A multi-position hoop lets you sew a design longer than the machine's field: the hoop moves on the
+machine between set positions, and the fabric stays hooped. LUDD has Brother's **4" × 6.75"** one
+for the PE550D, with positions **Top, Middle and Bottom**, 36 mm apart. **Check those against your
+hoop's own sheet:** they're worked out from its size and haven't been sewn yet. The design area
+outlines the three fields.
+
+- When a design is bigger than any one field, **Save for machine** saves one file per position:
+  "name (Top).pes", "name (Middle).pes", "name (Bottom).pes", only the ones it needs. It says which
+  to attach first. There are no alignment crosses.
+- Sew them in that order. Move the hoop on the machine to the position in each file's name.
+  **Don't re-hoop the fabric**, and don't move the design on the machine's screen.
+- The machine centers each design by the size the file says it is, so each position file begins
+  with moves that sew nothing, round a box centered on its field. That way the machine's own
+  centering puts each part in place. This hasn't been checked on a real machine yet. If the parts
+  don't meet (each sits toward the middle), see troubleshooting in the knowledge base (T-042).
+- Everything you sew must be inside one of the fields. If it isn't, LUDD says so; move the design
+  or make it smaller. A design exactly as wide as a field is fine.
+- Your own multi-position hoop: add a machine profile (a JSON file in the data folder's `machines`
+  folder) whose hoop has `"positions"`: 2 to 8 entries with `id`, `name`, `x_mm` and `y_mm` (each
+  field's center, from the hoop's center), `width_mm`, `height_mm`, and `rotate` 0 or 180 if you
+  need it. A file with a mistake is left out of the machine list. For example:
+
+```json
+{ "id": "4x6.75-multi", "name": "4\" × 6.75\" multi-position", "width_mm": 100, "height_mm": 172,
+  "positions": [
+    { "id": "a", "name": "Top",    "x_mm": 0, "y_mm": -36, "width_mm": 100, "height_mm": 100 },
+    { "id": "b", "name": "Middle", "x_mm": 0, "y_mm": 0,   "width_mm": 100, "height_mm": 100 },
+    { "id": "c", "name": "Bottom", "x_mm": 0, "y_mm": 36,  "width_mm": 100, "height_mm": 100 } ] }
+```
+
 ### Printing
 **⋯ → Print template & thread list** (Ctrl+P): a real-size template with center lines (for placing
 the design on fabric), and a thread list with stitch counts, a tick box per color and the
 stabilizer to use. Print at 100% ("Actual size") and check the ruler bars.
+
+**⋯ → Print positioning stickers…** (Ctrl+Alt+K), for a machine with no camera: choose **This
+design** or **Each hooping** (when Save for machine would split it), and a sticker size (15, 20 or
+25 mm). You get a real-size template with each center marked, how far each is from the first, a
+sheet of numbered crosshair stickers with an "up" arrow, and the check bars. Print at 100%, check
+the bars, stick a sticker where a center goes, and hoop so the needle sits on its cross.
 
 ### Browse designs
 **⋯ → Browse designs** (Ctrl+Alt+B): every design in a folder (and its subfolders) as a picture,
@@ -277,7 +317,7 @@ The bar at the bottom plays the design as the machine would sew it.
 | **Fill** | F | A filled area (tatami): click around its edge; it closes by itself. |
 | **Text** | Shift+T | Lettering: click where it goes, then type. |
 | **Auto-trace** | Shift+A | Click a shape (or a line) in a picture: LUDD finds its outline for you. |
-| **Shapes** | | Opens a menu beside the rail: rectangle (Ctrl+Alt+1), circle (Ctrl+Alt+2), star (Ctrl+Alt+3), rounded rectangle (Ctrl+Alt+4), oval (Ctrl+Alt+5), triangle (Ctrl+Alt+6), polygon (Ctrl+Alt+7), heart (Ctrl+Alt+8), buttonhole (Alt+B), eyelet (Alt+E), monogram (Ctrl+Alt+M), and cutting holes (below). |
+| **Shapes** | | Opens a menu beside the rail: rectangle (Ctrl+Alt+1), circle (Ctrl+Alt+2), star (Ctrl+Alt+3), rounded rectangle (Ctrl+Alt+4), oval (Ctrl+Alt+5), triangle (Ctrl+Alt+6), polygon (Ctrl+Alt+7), heart (Ctrl+Alt+8), buttonhole (Alt+B), eyelet (Alt+E), a patch (Alt+Shift+C), monogram (Ctrl+Alt+M), and cutting holes (below). |
 | **Picture** | Ctrl+I | A picture to trace over. |
 
 A ready-made shape is added as a fill in the middle of the hoop, selected, ready to move, resize or
@@ -629,6 +669,13 @@ sew:
 **Ctrl+[** and **Ctrl+]** sew the selected thing one step earlier or later; **Ctrl+Shift+[** and
 **Ctrl+Shift+]** sew it first or last.
 
+**Sew from the center out (caps)** (**⋯**, Alt+Shift+K): caps and other things that shift in the
+hoop sew best from the middle outward, so the fabric isn't pushed into a pucker. Shapes next to
+each other in one color sew nearest the design's middle first (the lower one first when two are
+equally near). Shapes that overlap keep their order, colors keep their order, and branches and
+applique sets move as one. A patch's edge stays last. Lettering sews from its middle letter out
+(see *Lettering*). Ctrl+Z puts the old order back.
+
 **Rename** anything so you can find your layers ("Face fill", "Left eye outline"): double-click
 its name (in the list or at the top of the panel), **F2**, or **⋯ → Rename**. Enter keeps the name, Esc puts the old one back; an empty name puts the standard
 one back. Names are saved in the project.
@@ -695,9 +742,10 @@ A fill's **Pattern** (in its section) changes how the area is stitched:
 | **Ripple** | Rings spreading from the middle, like a drop in water. | **Ring spacing** (0.6 to 8 mm, normally 2). |
 | **Mesh** | A net of two sets of lines. | **Cell size** (1 to 10 mm, normally 3), **Crossing angle** (45 to 90°) and Angle. |
 | **Blackwork** | A lattice of double lines, like hand blackwork (below). | **Lattice** and **Cell size**. |
+| **Lace** | A lattice that holds together with no fabric under it (below). | **Lattice** and **Cell size**. |
 
 Tatami, Gradient, Wave and Blend are **fills sewn in rows**. Contour, Stipple, Cross-stitch,
-Spiral, Motif, Maze, Ripple, Mesh and Blackwork are **open patterns**: they skip the cross-hatch underlay
+Spiral, Motif, Maze, Ripple, Mesh, Blackwork and Lace are **open patterns**: they skip the cross-hatch underlay
 (it would show through) and have no Random or Edge pad. Only Motif and Mesh have an Angle, and
 only Contour has Density. A Gradient and a Blend skip the cross-hatch too, so they really fade;
 on **Auto**, Blend, Motif, Maze, Ripple and Mesh have no underlay at all. A project that uses any
@@ -853,6 +901,42 @@ across the open squares. A shape with holes can need a few jumps where no edge l
 piece; the fill says how many. On a machine that cuts only at color changes, like the PE550D, each
 jump is a thread you snip. A fill over 60,000 stitches warns you that it will take a long time to sew.
 
+### Lace (freestanding lace)
+**Pattern → Lace** makes lace that holds together with no fabric under it, for ornaments,
+bookmarks and edging. It's a lattice of lines, each sewn twice, with a needle point at every
+crossing so the threads lock. Choose the **Lattice** (Grid, Diamonds or Honeycomb) and the **Cell
+size** (1.5 to 8 mm, normally 3). Cells under 2 mm sew stiff. Parts of the lattice that lie apart
+(across a thin neck, round a hole) are joined along the lattice and the shape's edges, never across
+an open cell. Only where nothing leads on does it jump, and the fill says so.
+
+1. Set **Stitching on** (Design section) to **Wash-away stabilizer only (freestanding lace)**.
+2. Give the lace a satin border: select it and press **Shift+B**, 2.5 mm or wider. A hole needs a
+   satin of its own.
+3. Clear **Check before stitching**. It warns if the lace would come apart into pieces, if too much
+   of its edge has no border, or if a line is sewn only once (make it **Triple**).
+4. Sew on **two layers of fibrous wash-away stabilizer**, hooped drum-tight (not the clear film
+   kind), then rinse it away.
+
+The **Lace ornament** sample is a ready example. Lace presets (Alt+P): "Lace, 3 mm grid" and "Lace,
+2 mm honeycomb". A lace is open, so **Fewer jumps & trims** hides no move under it, and **Sort colors**
+and the sewing-order commands keep the order of shapes inside its outline.
+
+### 3D puff and the patch edge
+In a satin's **Advanced stitch settings**, two ticks (ticking one unticks the other):
+
+- **3D puff (over foam)** sews a satin over craft foam. Lay the foam on the fabric where it will
+  sew. It sews twice as dense, with **no underlay**: first a run that holds the foam, then a cap at
+  each open end whose needle holes cut it, then the satin, never split. When it's done, tear the
+  spare foam away. Keep puff **2.5 to 10 mm** wide. **The machine doesn't stop for the foam:** give
+  the puff its own thread color, or add a stop before it (Ctrl+Shift+P). The **Puff letter** sample
+  shows it.
+- **Patch edge (faux merrow)** makes a satin look like an overlocked patch edge: slanted stitches
+  with a raised bead along the outside, 2.5 to 6 mm wide. **Make a patch** sets it up for you (see
+  *Applique and patches*).
+
+Open puff and patch-edge satins sew from one end to the other (their start and end dots don't
+apply). A closed one starts at its green dot.
+
 ### Motif lines
 A line's **Style → Motif** repeats a little pattern along it: **Wave**, **Zigzag**, **Scallop**,
 **Blanket stitch** (the applique edge stitch), **Leaves** or one of **My motifs** (above), with
@@ -886,8 +970,8 @@ gets the Standard lock.
 Keep a shape's stitch settings under a name: **Alt+P**, **⋯ → Stitch presets…**, right-click → Stitch
 presets…, or **Presets…** under Advanced. Choose a preset and **Apply to selection**, or **Use for new
 shapes**. **Save current as…** keeps the selected shape's settings; **Import…** and **Export…** move
-presets between computers as `.luddpreset` files. Five come built in: Light sketch fill, Bold outline,
-Redwork line, Narrow satin border and Felt applique. A preset never changes a shape's angle lines,
+presets between computers as `.luddpreset` files. Seven come built in: Light sketch fill, Bold
+outline, Redwork line, Narrow satin border, Felt applique and two laces (see *Lace*). A preset never changes a shape's angle lines,
 start and end dots or carved lines. A file with a setting its kind of shape doesn't have is refused
 (lock settings on an applique preset are just left out), and an exported file's name can't have ":".
 
@@ -987,8 +1071,13 @@ both sides; they still sew and edit as before.
   way round; use Arch for a short curve), with the curve's size.
 - **Adjust single letters** (below) and **Monogram** (below).
 - **More options** (inside the Lettering section; it was called Advanced): lines, slant, envelope
-  and stacked letters; shadow and outline; extra letter spacing; **One file per name…**; **Save
-  this font as a stitch font**.
+  and stacked letters; shadow and outline; **Letters sew**; extra letter spacing; **One file per
+  name…**; **Save this font as a stitch font**.
+- **Letters sew** (More options): **Left to right** (top to bottom for stacked letters), or **From
+  the middle out** for caps. Each line sews from its middle letter to the end, then from the letter
+  before the middle back to the start, with one trimmed move back. Each letter keeps its start and end
+  dots. A monogram's middle initial sews first; text on an arch or line starts at its middle.
+  **Sew from the center out** (Alt+Shift+K) sets this for you.
 Letters under 6 mm tall are hard to sew (dots and thin parts start to drop out), so LUDD leaves
 their underlay out to keep them thin, and warns you, naming the smallest height (for a monogram,
 its smallest letters). It goes by the height each letter sews at: resizing with the handles and a
@@ -1098,7 +1187,7 @@ design at real size. They're starting points: check on your own item.
 
 ---
 
-## 8. Applique
+## 8. Applique and patches
 Make any closed shape an **Applique** (its section → Stitch as). The machine sews:
 1. a **placement line**, then stops: lay your fabric piece over it;
 2. a **tack-down** (zigzag, or straight for felt and non-fraying fabric), then stops: trim the
@@ -1113,8 +1202,38 @@ A piece with **holes** (O while it's selected, or a fill with holes turned into 
 all three round each hole's edge too, and the cut file has a cutting line for every hole.
 
 **Save cut file (SVG)** (or ⋯, Ctrl+Shift+U) saves every applique piece's outline at real size,
-for a cutting machine (Cricut, ScanNCut, Silhouette) or to print and cut by hand. Untick **Sew a
-placement line first** if you cut pieces beforehand and place them by eye.
+for a cutting machine (Cricut, ScanNCut, Silhouette) or to print and cut by hand. ScanNCut's
+CanvasWorkspace imports the SVG (LUDD doesn't write FCM files). Untick **Sew a placement line
+first** if you cut pieces beforehand and place them by eye.
+
+### Several pieces, two stops (applique sets)
+Pieces cut from one fabric needn't stop the machine twice each. Select them (fills, closed lines or
+appliques) and press **Alt+Shift+Q** (or right-click → **Make an applique from the selection**). They
+become one **applique set**, side by side in the sewing order: every placement line, one stop (lay
+all the pieces), every tack-down, one stop (trim them all), then every border. Keep them in one
+thread; a piece in another thread, or moved away from the rest, stops on its own, and LUDD says so.
+Copies, cuts and deletes keep the set together.
+
+### Where another shape covers the edge, and open edges
+- **Covered edge → Leave the border out there:** where a later fill, satin or applique covers this
+  applique's edge, no border is sewn underneath (it would only make a ridge). The placement line and
+  tack-down stay whole.
+- **Choose open edges:** click an edge of the outline to leave it unsewn (dashed), for a side that
+  goes into a seam or off the piece; click again to sew it. Esc ends. The cut file keeps the whole
+  outline. Making an applique from an open line leaves the closing edge open.
+
+### Make a patch
+**Shapes → Make a patch…** (Alt+Shift+C): pick a shape (circle, oval, rectangle, rounded rectangle,
+shield, or the selected shape's outline), a size (20 to 120 mm), a **Border width** (2.5 to 6 mm)
+and a **Base**:
+- **Fabric**: the machine sews a placement line and stops (lay the fabric), tacks it down and stops
+  (trim it there), or you can cut the piece first with the SVG cut file;
+- **Thread**: a filled background, no stops.
+
+The edge looks overlocked and always sews last: whatever you add to the patch afterwards sews
+before it. Sew on wash-away or tear-away stabilizer. (If the next thing on a fabric patch is another
+color, the machine pauses at the trim stop, sews one stitch in place, then pauses for the new color:
+that's normal.) The **Patch** sample shows one.
 
 ---
 
@@ -1164,7 +1283,8 @@ the whole garment.
 
 ### Stitching on (Design section of the panel)
 Choose the fabric: cotton or woven, denim or canvas, T-shirt knit, fleece or sweatshirt, towel or
-terry, stretchy sportswear, felt. LUDD adjusts the density of drawn shapes and lettering for the
+terry, stretchy sportswear, felt, or **Wash-away stabilizer only (freestanding lace)** (see *Lace*:
+it adds three checks that the lace will hold together). LUDD adjusts the density of drawn shapes and lettering for the
 fabric (also a density you set by hand: the panel shows your setting, the fabric scales it),
 and the pull compensation and underlay of drawn shapes (pull compensation or underlay you set by
 hand on a shape wins). It shows the **stabilizer** to use, plus a **topping** for towels and
@@ -1180,7 +1300,8 @@ there's enough on the spool before you start. These are estimates: fabric and te
 ### Check before stitching
 The **Check before stitching** list warns before you stitch: too much thread in one place, the
 needle hitting one spot over and over, many very short stitches, long loose stitches (over 7 mm),
-shapes that almost touch. Each says **why it matters** and **what to do**; **Show me** jumps to
+shapes that almost touch. (The close steps of a 3D puff satin or a patch edge, and a puff satin's own
+layers, are how they're made, so they aren't counted.) Each says **why it matters** and **what to do**; **Show me** jumps to
 the spot, and **Fix it** (on tiny stitches, needle clumps and thick spots in a stitch file) opens
 **Repair this design** with the right repair ticked. Thick spots inside a stitch file you placed (a
 bought design) are a note, not a warning: they often sew fine. The same checks appear in Save for
@@ -1190,12 +1311,14 @@ machine.
 - **Insert a stop / trim at the needle** (Ctrl+Shift+P / Ctrl+Shift+T): at the stitch-out bar's
   position, in a stitch file, a drawn shape or lettering. A stop or trim stays if you delete the
   stitch it was on. In a drawn shape or lettering it's left out (with a note) once the shape is
-  changed, since its stitches move.
+  changed, since its stitches move. A stop right before a color change gets one stitch between the
+  two in the saved file, so the file keeps every color when you open it again.
 - **Trim jumps longer than 3 mm** (Ctrl+Shift+J): turns the design's long jumps into trims. It's
   one setting for the whole design, including designs added later.
 - **Basting box** (Ctrl+Shift+B): a frame sewn first to hold fabric to stabilizer; remove it
-  after. If the frame would make the design too big for the hoop, it comes in closer (down to
-  2 mm from the design).
+  after. Its **Margin** (in its row in Order & colors, 2 to 20 mm, 5 to start) sets how far it sits
+  from the design. If the frame would make the design too big for the hoop, it comes in closer (down
+  to 2 mm from the design).
 - **Knockdown stitches** (Ctrl+Shift+N): a light grid sewn first under the design so towel loops
   and fleece pile don't poke through. Set its thread to match the fabric: the ✎ next to
   **Knockdown** in Order & colors.
@@ -1214,7 +1337,8 @@ machine.
 - **Sew in the shortest order** (Ctrl+Alt+O): shapes in the same thread (fills, satins and lines
   alike) are put in the order that keeps the moves between them shortest. Shapes whose stitches
   overlap keep their order, since it decides which is on top; the others move around them. A branch
-  moves as one piece. If nothing can be shortened, LUDD says so.
+  or applique set moves as one piece, and a patch's edge stays last. If nothing can be shortened,
+  LUDD says so. For caps, use **Sew from the center out** (see section 5) instead.
 - **Optimize jumps** (Ctrl+Alt+J, in the Design section and ⋯): keeps the sewing order, and instead
   chooses where each piece **starts and ends**, so that pieces in the same thread hand over to each
   other like magnets: each piece ends next to the one after it, and that one starts right there. A
@@ -1297,6 +1421,7 @@ Shortcuts are also shown in every menu and on every button's tooltip.
 | Browse designs | Ctrl+Alt+B |
 | Fewer jumps & trims (on/off) | Ctrl+Alt+T |
 | Sew in the shortest order | Ctrl+Alt+O |
+| Sew from the center out (caps) | Alt+Shift+K |
 | Optimize jumps (starts and ends) | Ctrl+Alt+J |
 | New design | Ctrl+N or Shift+D |
 | Open… | Ctrl+O |
@@ -1307,6 +1432,7 @@ Shortcuts are also shown in every menu and on every button's tooltip.
 | Add a picture to trace… | Ctrl+I |
 | Save for machine… | Ctrl+E |
 | Print template & thread list… | Ctrl+P |
+| Print positioning stickers… | Ctrl+Alt+K |
 | Batch convert folder… | Ctrl+B |
 | My threads & charts… | Ctrl+T |
 | Settings… | Ctrl+, |
@@ -1391,6 +1517,8 @@ Shortcuts are also shown in every menu and on every button's tooltip.
 | Motifs window (My motifs) | Alt+Shift+M |
 | Freehand drawing on or off | Y |
 | Add a buttonhole / an eyelet | Alt+B / Alt+E |
+| Make a patch… | Alt+Shift+C |
+| Make an applique from the selection | Alt+Shift+Q |
 | Branch the selected shapes / take them out | Alt+Shift+B / Alt+Shift+U |
 | Stitch presets | Alt+P |
 | Import artwork (SVG, DXF, PDF) | Ctrl+Alt+I |

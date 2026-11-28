@@ -115,7 +115,7 @@ Planned on 2026-11-24: every item in this section, and the nice-to-haves above t
 - [ ] Branch: lines that cross or meet in a T aren't joined without a cut. Sewing crossing lines as one path means going back over lines already sewn, a feature of its own (Ink/Stitch's auto-route may be adapted, with credit; the planning session schedules it)
 - [ ] Branch: satins meeting at an L corner (a jump of about 2 mm), a satin lying across the edges of fills, and a line along a fill's edge that ends off it still jump or cut. Two tries in the Phase 7 audit pass broke their limits (leaving a member nearest the next line's ends: 285 hand snips against 281; short joins over the branch's own stitching: 271 snips but 19.8 mm of thread showing against 6.6). Not tried: letting a join run along the path of a later open line, which then sews over it
 - [ ] Branch cover: a tatami at 0.7 mm spacing or a ripple at 0.6 mm counts as cover for a hidden join, though about a third of such a join shows between its rows (the older 0.7 mm rule in `joins._cover`)
-- [ ] Blackwork: route joins along lattice lines and edges (a search over the lattice graph) so shapes with holes need fewer jumps (up to 3 on a donut, 14 on a square with four holes). Build it with Phase 8's lace, which walks the same graph in `double_run_paths`, so one router serves both
+- [ ] Blackwork: route joins along lattice lines and edges (a search over the lattice graph) so shapes with holes need fewer jumps (up to 3 on a donut, 14 on a square with four holes). Build it with Phase 8's lace, which walks the same graph in `double_run_paths`, so one router serves both. (Phase 8 built it for lace as `lattice.route_search`; Blackwork doesn't use it yet)
 - [ ] `_finite` takes `True` and `"3"` as numbers. Older settings use it, so refusing them needs a check that no saved file relies on it
 - [ ] Standard lock stitches come out 0.248 mm long on the short steps of redwork (older behavior)
 - [ ] Artwork helper: the 2 GB limit is a check every 50 ms, not a hard cap (one 3.5 GB allocation got through before it stopped): a Windows job object with a memory limit and kill-on-close, `RLIMIT_AS` on Linux, the footprint figure on macOS
@@ -132,3 +132,14 @@ Planned on 2026-11-24: every item in this section, and the nice-to-haves above t
 - [ ] Artwork import makes an empty design through `addTraced` with no shapes when none is open: give `actions.ts` an `ensureDoc` and use it
 - [ ] The Repeat window styles its backdrop inline; move it to `styles.css`
 - [ ] Artwork, DXF: lines, arcs and open polylines that meet end to end come in one shape each, so a CAD outline drawn as LINEs and ARCs is never filled by Fill closed shapes, and a curve exported as many short LINEs comes in as tiny pieces (left out). Join same-layer, same-color pieces whose ends meet within 0.01 mm, and close them into an outline when they come round (Phase 7 third check; the knowledge base states the limit and what helps: L-046, T-037)
+
+## From Phase 8 (2026-11-28)
+- [ ] Hoop positions, if the Phase 15 stitch-out shows the PE550D ignores the needle-up moves that frame each position file (the parts sew about 15 mm toward the middle): look at Brother's own multi-section PES
+- [ ] Test: "shows before and after from the preview after a 300 ms pause" (`RepairDialog.dom.test.tsx`, older than Phase 8) waits real time and failed once while the computer was busy: use fake timers
+- [ ] Optimize jumps doesn't move a center-out text's first sewn letter (it moves letter part 0's start), so it does nothing there
+- [ ] A position file whose first stitch sits exactly at its field's center reads back clipped in pyembroidery's JEF and DST readers, LUDD's included (the file itself is right)
+- [ ] The positions list in Save for machine and the Basting box's Margin field have no styles of their own
+- [ ] A machine profile file with a mistake is left out without a word (older than Phase 8; Phase 8's position checks have plain messages nobody sees): say which file and why
+- [ ] A satin ribbon drawn exactly 1 mm wide says it was widened (a rounding hair under 1 mm; older than Phase 8, fixed for puff only)
+- [ ] Blackwork gives the almost-touch check, hidden travel and Sort colors its stitches, not its outline as lace now does: about 1.5 s in each for a 95 mm square in 3 mm cells
+- [ ] Tests that wait real time can fail while the computer is busy: the RepairDialog one above, and `leftovers.qa.test.ts` "tells the basting box and knockdown apart" (5 s timeout, once during Phase 8)
