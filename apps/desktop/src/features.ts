@@ -10,11 +10,12 @@ import { addTraced, commit, currentDoc, currentLayout, defaultsFor, engine, fail
 import { holdEscape } from "./escape";
 import { exportList, typedList } from "./feat/names";
 import { slotThreads } from "./design/blend";
-import { afterBranch, branchOf, inBranch } from "./design/branches";
-import { addObject, IDENTITY, newId } from "./design/layout";
+import { appendToOrder, branchOf, derivedAfter, inBranch, inSet, setOf, unitOf } from "./design/branches";
+import { addObject, IDENTITY, itemLabel, newId } from "./design/layout";
 import type { Colorway, Guide, Layout, LayoutItem, LayoutOp, ObjectItem, PathNode, TextItem, Thread } from "./design/types";
 import { isObject, isText } from "./design/types";
 import { isTauri } from "./engine/sidecar";
+import { listed, openEdgesOf, withOpenEdges } from "./feat/applique";
 import { loadPrefs } from "./prefs";
 import { useStore, type TracedShape } from "./store";
 
@@ -36,8 +37,9 @@ function selectedItems(): LayoutItem[] {
 
 type NewObject = Omit<ObjectItem, "id" | "transform" | "threads" | "ops"> & Partial<Pick<ObjectItem, "threads" | "ops">>;
 
-/** Add objects right after `afterId` in the sewing order (or at the end), as one undo step.
- *  An object may bring its own colour changes (`threads`) and `ops`, as a knife piece does. */
+/** Add objects right after `afterId` in the sewing order (or at the end, before any shapes that sew
+ *  last), as one undo step. An object may bring its own colour changes (`threads`) and `ops`, as a
+ *  knife piece does. */
 async function insertObjects(objs: NewObject[], afterId?: string, remove: string[] = []) {
   let l = currentLayout();
   if (!l) return [];
@@ -50,10 +52,11 @@ async function insertObjects(objs: NewObject[], afterId?: string, remove: string
       l = { ...l, items: l.items.map((it) => (it.id === r.id ? ({ ...it, threads: structuredClone(threads ?? []), ops: structuredClone(ops ?? []) } as ObjectItem) : it)) };
     ids.push(r.id);
   }
-  const added = l.items.slice(l.items.length - objs.length);
-  let rest = l.items.slice(0, l.items.length - objs.length);
+  const made = l.items;
+  const added = ids.map((id) => made.find((it) => it.id === id)!);
+  let rest = made.filter((it) => !ids.includes(it.id));
   const at = afterId ? rest.findIndex((it) => it.id === afterId) : -1;
-  rest = at >= 0 ? [...rest.slice(0, at + 1), ...added, ...rest.slice(at + 1)] : [...rest, ...added];
+  rest = at >= 0 ? [...rest.slice(0, at + 1), ...added, ...rest.slice(at + 1)] : appendToOrder(rest, added);
   if (remove.length) rest = rest.filter((it) => !remove.includes(it.id));
   if (await commit({ ...l, items: rest })) {
     useStore.getState().select(ids[ids.length - 1] ?? null);
@@ -175,9 +178,10 @@ export async function addOffset(spec: OffsetSpec) {
         ? ({ kind: "satin", geometry: { nodes, width_mm: spec.width_mm, closed: true }, params: defaultsFor("satin"), thread } as Omit<ObjectItem, "id" | "transform" | "threads" | "ops">)
         : ({ kind: "run", geometry: { nodes, closed: true }, params: { ...defaultsFor("run"), style: spec.as === "triple" ? "triple" : "single" }, thread } as Omit<ObjectItem, "id" | "transform" | "threads" | "ops">),
     );
-    // Sewn after the selection (after the whole branch, when its last shape is in one).
+    // Sewn after the selection: after the whole branch or applique set, when its last shape is in
+    // one, and always before the shapes that sew last (a patch's edge).
     const last = l.items.filter((it) => ids.includes(it.id)).at(-1)?.id;
-    if ((await insertObjects(objs, last && afterBranch(l.items, last))).length)
+    if ((await insertObjects(objs, last && derivedAfter(l.items, last))).length)
       info(`Added ${objs.length === 1 ? "an outline" : `${objs.length} outlines`}. Change its thread in its panel.`);
   } catch (err) {
     fail(err);
@@ -206,6 +210,22 @@ function withoutDots<T extends object>(params: T): T {
   const { start_mm: _s, end_mm: _e, angle_line: _a, ...rest } = params as Record<string, unknown>;
   void [_s, _e, _a];
   return rest as T;
+}
+
+/** What a piece cut from a shape keeps besides its shape and settings: its pin, group, and place in
+ *  the sewing order (branch, applique set, sewing last). */
+const piecesKeep = (o: ObjectItem) => ({
+  ...(o.locked ? { locked: true } : {}),
+  ...(o.group ? { group: o.group } : {}),
+  ...(branchOf(o) ? { branch: branchOf(o) } : {}),
+  ...(setOf(o) ? { applique_set: setOf(o) } : {}),
+  ...(o.sew_last ? { sew_last: true } : {}),
+});
+
+/** The note when open edges are let go (they were numbered round the old outlines). `now` says what
+ *  sews instead; `again`, that the new shape can have open edges chosen. */
+function openEdgesGone(names: string[], now: string, again: boolean): string {
+  return `Open edges aren't kept (${listed(names)} had some): ${now}.${again ? " To leave edges unsewn again, use Choose open edges." : ""}`;
 }
 
 /** Only one of the knife, stitch editing, the ruler and the angle line is on at a time (the canvas
@@ -257,8 +277,11 @@ export async function finishKnife(a: [number, number], b: [number, number]) {
     // The shape changed meanwhile (an undo, a nudge): the cut was worked out for the old one.
     if (!stillSame([o])) return info("The design changed while cutting: try the cut again.");
     // Each piece keeps everything of the original but its shape and name: colour changes, stops
-    // and trims (left out by the engine if they no longer fit), pin, group and branch (the pieces
-    // take the shape's place, so the branch stays whole).
+    // and trims (left out by the engine if they no longer fit), pin, group, and branch or applique
+    // set (the pieces take the shape's place, so it stays whole). Not open edges: they were
+    // numbered round the whole outline.
+    const open = openEdgesOf(o).length > 0;
+    const name = itemLabel(o, currentLayout()!.items.indexOf(o));
     const parts = r.geometries.map(
       (g, i) =>
         ({
@@ -267,16 +290,15 @@ export async function finishKnife(a: [number, number], b: [number, number]) {
           geometry: o.kind === "run" ? { ...g, closed: false } : g,
           // The start, end and direction dots were placed on the whole shape: each piece gets its
           // own (its start nearest the piece before, rows across the middle at the same angle).
-          params: withoutDots(o.params),
+          params: withOpenEdges(withoutDots(o.params), []),
           thread: o.thread,
           threads: o.threads,
           ops: o.ops,
-          ...(o.locked ? { locked: true } : {}),
-          ...(o.group ? { group: o.group } : {}),
-          ...(branchOf(o) ? { branch: branchOf(o) } : {}),
+          ...piecesKeep(o),
         }) as NewObject,
     );
-    if ((await insertObjects(parts, o.id, [o.id])).length) info(`Cut into ${parts.length} pieces.`);
+    if ((await insertObjects(parts, o.id, [o.id])).length)
+      info(`Cut into ${parts.length} pieces.${open ? ` ${openEdgesGone([name], "the pieces sew every edge", true)}` : ""}`);
   } catch (err) {
     fail(err);
     // A cut that missed (too short, not across the shape) changed nothing: the knife stays ready.
@@ -297,14 +319,16 @@ export async function mergeSelected() {
     const first = items.find((it) => it.id === primary) ?? items[0];
     const l = currentLayout()!;
     const others = new Set(items.filter((it) => it.id !== first.id).map((it) => it.id));
-    // Shapes of one branch merge into one that stays in it. Anything else gives an ordinary shape,
-    // sewn where the first one was, or after its branch's other shapes, never between them.
-    const shared = new Set(items.map(branchOf)).size === 1;
-    const joined = { ...first, geometry: r.geometry, transform: { ...IDENTITY } } as ObjectItem;
-    const merged = (shared ? joined : inBranch(joined, undefined)) as ObjectItem;
+    // Shapes of one branch or applique set merge into one that stays in it. Anything else gives an
+    // ordinary shape, sewn where the first one was, or after the other shapes of its branch or set,
+    // never between them. Open edges were numbered round the old outlines.
+    const shared = new Set(items.map(unitOf)).size === 1;
+    const open = items.filter((it) => openEdgesOf(it).length).map((it) => itemLabel(it, l.items.indexOf(it)));
+    const joined = { ...first, geometry: r.geometry, params: withOpenEdges(first.params, []), transform: { ...IDENTITY } } as ObjectItem;
+    const merged = (shared ? joined : inSet(inBranch(joined, undefined), undefined)) as ObjectItem;
     const kept = l.items.filter((it) => !others.has(it.id)).map((it) => (it.id === first.id ? merged : it));
-    const branch = shared ? undefined : branchOf(first);
-    const last = branch ? [...kept].reverse().find((it) => branchOf(it) === branch) : undefined;
+    const unit = shared ? undefined : unitOf(first);
+    const last = unit ? [...kept].reverse().find((it) => unitOf(it) === unit) : undefined;
     if (last && kept.indexOf(last) > kept.indexOf(merged)) {
       kept.splice(kept.indexOf(merged), 1);
       kept.splice(kept.indexOf(last) + 1, 0, merged);
@@ -312,7 +336,9 @@ export async function mergeSelected() {
     const next: Layout = { ...l, items: kept };
     if (await commit(next)) {
       useStore.getState().setSelection(first.id, []);
-      info("Merged into one shape, with the settings of the one you selected first.");
+      const applique = merged.kind === "applique";
+      const gone = open.length ? ` ${openEdgesGone(open, applique ? "the merged shape sews every edge" : "the merged shape isn't an applique", applique)}` : "";
+      info(`Merged into one shape, with the settings of the one you selected first.${gone}`);
     }
   } catch (err) {
     fail(err);
@@ -336,13 +362,15 @@ export async function cutOutSelected() {
     // Anything changed meanwhile (an undo, a nudge): the cut was worked out for the old shapes.
     if (currentLayout() !== before) return info("The design changed while cutting: try the cut again.");
     const [main, ...more] = r.geometries;
-    let next: Layout = { ...l, items: l.items.map((it) => (it.id === target.id ? ({ ...it, geometry: main, transform: { ...IDENTITY } } as ObjectItem) : it)) };
+    const open = openEdgesOf(target).length > 0;
+    const cut = { ...target, geometry: main, params: withOpenEdges(target.params, []), transform: { ...IDENTITY } } as ObjectItem;
+    let next: Layout = { ...l, items: l.items.map((it) => (it.id === target.id ? cut : it)) };
     // A cut right across leaves more than one piece: each is its own fill, sewn where the fill was.
     const extra: ObjectItem[] = [];
     for (const g of more) {
-      const add = addObject(next, { kind: target.kind, name: target.name, geometry: g, params: withoutDots(target.params), thread: target.thread } as Omit<ObjectItem, "id" | "transform" | "threads" | "ops">);
-      const kept = { ...(target.locked ? { locked: true } : {}), ...(target.group ? { group: target.group } : {}), ...(branchOf(target) ? { branch: branchOf(target) } : {}) };
-      const piece = { ...(add.layout.items[add.layout.items.length - 1] as ObjectItem), threads: target.threads, ...kept } as ObjectItem;
+      const params = withOpenEdges(withoutDots(target.params), []);
+      const add = addObject(next, { kind: target.kind, name: target.name, geometry: g, params, thread: target.thread } as Omit<ObjectItem, "id" | "transform" | "threads" | "ops">);
+      const piece = { ...(add.layout.items.find((it) => it.id === add.id) as ObjectItem), threads: target.threads, ...piecesKeep(target) } as ObjectItem;
       next = { ...add.layout, items: add.layout.items.map((it) => (it.id === piece.id ? piece : it)) };
       extra.push(piece);
     }
@@ -353,7 +381,9 @@ export async function cutOutSelected() {
     }
     if (await commit(next)) {
       useStore.getState().setSelection(cutters[0].id, cutters.slice(1).map((c) => c.id));
-      info(`Cut out${extra.length ? `, leaving ${extra.length + 1} pieces` : ""}. The shape${cutters.length > 1 ? "s" : ""} you cut with ${cutters.length > 1 ? "are" : "is"} still there (selected): press Delete if ${cutters.length > 1 ? "they were" : "it was"} only for cutting.`);
+      const sews = extra.length ? "its pieces sew every edge" : "it sews every edge now";
+      const gone = open ? ` ${openEdgesGone([itemLabel(target, order(target.id))], sews, true)}` : "";
+      info(`Cut out${extra.length ? `, leaving ${extra.length + 1} pieces` : ""}. The shape${cutters.length > 1 ? "s" : ""} you cut with ${cutters.length > 1 ? "are" : "is"} still there (selected): press Delete if ${cutters.length > 1 ? "they were" : "it was"} only for cutting.${gone}`);
     }
   } catch (err) {
     fail(err);

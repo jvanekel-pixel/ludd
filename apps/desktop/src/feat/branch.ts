@@ -5,10 +5,11 @@
  * `layout.branches`. The dots themselves are drawn by canvas/branchOverlay.ts.
  */
 import { commit, currentLayout, engine, fail, info } from "../actions";
-import { branchOf, dissolveSingles, inBranch } from "../design/branches";
-import { newId } from "../design/layout";
+import { branchOf, dissolveSingles, inBranch, sewsLast } from "../design/branches";
+import { itemLabel, newId } from "../design/layout";
 import type { BranchInfo, Layout, LayoutItem } from "../design/types";
 import { useStore } from "../store";
+import { listed } from "./applique";
 
 type Plan = { ok: boolean; reason: string; order: string[] };
 
@@ -52,12 +53,18 @@ export function withBranchDot(layout: Layout, bid: string, which: "start" | "end
 export async function branchSelected(): Promise<void> {
   const layout = currentLayout();
   if (!layout) return;
-  const ids = selectionIds();
+  const selected = selectionIds();
+  // A shape that sews last (a patch's edge) stays out: in a branch it would no longer sew last.
+  const out = layout.items.filter((it) => selected.includes(it.id) && sewsLast(it));
+  const ids = selected.filter((id) => !out.some((it) => it.id === id));
+  const names = listed(out.map((it) => itemLabel(it, layout.items.indexOf(it))));
+  const why = out.length ? `${names} ${out.length > 1 ? "sew last, so they stay" : "sews last, so it stays"} out of the branch.` : "";
+  if (why && ids.length < 2) return info(`${why} To make a branch, select two or more other lines, satins or fills.`);
   try {
     const plan = await engine().call<Plan>("layout.branch_plan", { layout, ids });
     if (currentLayout() !== layout) return info("The design changed while the branch was planned: try again.");
-    if (!plan.ok) return info(plan.reason);
-    await commit(branchedLayout(layout, plan.order, ids, `b${newId()}`));
+    if (!plan.ok) return info(why ? `${why} ${plan.reason}` : plan.reason);
+    if ((await commit(branchedLayout(layout, plan.order, ids, `b${newId()}`))) && why) info(why);
   } catch (err) {
     fail(err);
   }

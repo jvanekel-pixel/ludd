@@ -40,7 +40,8 @@ import {
   undo,
   type History,
 } from "./layout";
-import { Kind, type Design, type Doc, type FileItem, type Layout, type LayoutItem, type ObjectItem, type SatinColumn, type TextItem } from "./types";
+import { addCopies } from "./branches";
+import { Kind, type Design, type Doc, type FileItem, type Layout, type LayoutItem, type ObjectItem, type PathNode, type SatinColumn, type TextItem } from "./types";
 
 const navy = { color: "#000080", name: "Navy", catalog: "9", brand: "X" };
 
@@ -293,6 +294,33 @@ describe("drawn objects", () => {
     expect(layout.items).toHaveLength(1);
     expect(layout.items[0].id).toBe(id);
     expect(itemLabel(layout.items[0], 0)).toBe("Fill 1");
+  });
+
+  it("new shapes go in before the patch edge", () => {
+    const fill = { kind: "fill" as const, geometry: { outline: [[0, 0, "c"], [10, 0, "c"], [10, 10, "c"]] as PathNode[] }, params: {}, thread };
+    const named = (l: Layout) => l.items.map((it) => (it as { name?: string }).name);
+    const add = (l: Layout, name: string, extra: Partial<ObjectItem> = {}) => addObject(l, { ...fill, name, ...extra } as never).layout;
+    let l = add(add(newLayout(), "base"), "edge", { sew_last: true });
+    l = add(l, "star");
+    expect(named(l)).toEqual(["base", "star", "edge"]);
+    // Every shape that sews last stays at the end, and one added that sews last goes after them all.
+    l = add(l, "second edge", { sew_last: true });
+    l = add(l, "initials");
+    expect(named(l)).toEqual(["base", "star", "initials", "edge", "second edge"]);
+    // A stitch file added to the design goes in before them too.
+    expect(addItem(l, "extra.pes").items.map((it) => (it as { path?: string }).path ?? (it as { name?: string }).name)).toEqual(
+      ["base", "star", "initials", "extra.pes", "edge", "second edge"]);
+    // One moved earlier by hand is an ordinary shape in the order: new ones go after it.
+    const moved = moveItem(l, l.items[3].id, 0);
+    expect(named(add(moved, "late"))).toEqual(["edge", "base", "star", "initials", "late", "second edge"]);
+    // Copies go in before them too, except copies of the edges, which sew last themselves.
+    const star = l.items.find((it) => (it as { name?: string }).name === "star")!;
+    const edge = l.items.find((it) => (it as { name?: string }).name === "edge")!;
+    const pasted = addCopies(l, [
+      { item: { ...star, id: "s2", name: "star 2" } as LayoutItem, source: star.id, after: null },
+      { item: { ...edge, id: "e2", name: "edge 2" } as LayoutItem, source: edge.id, after: null },
+    ]);
+    expect(named(pasted)).toEqual(["base", "star", "initials", "star 2", "edge", "second edge", "edge 2"]);
   });
 
   it("moves, rotates, resizes and mirrors the points themselves", () => {
