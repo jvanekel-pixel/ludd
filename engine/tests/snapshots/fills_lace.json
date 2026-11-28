@@ -1,0 +1,30 @@
+{
+ "diamonds_40": {
+  "jumps": 0,
+  "records": 1518,
+  "sha1": "ecdcf10c1f9f4baa8e41a535d018eb270973fa4d",
+  "stitches": 1518,
+  "trims": 0
+ },
+ "grid_40": {
+  "jumps": 0,
+  "records": 1423,
+  "sha1": "6ca7eade7a6832bedf6fc268eb30409342680a75",
+  "stitches": 1423,
+  "trims": 0
+ },
+ "grid_donut": {
+  "jumps": 0,
+  "records": 872,
+  "sha1": "8f2ec02d9e0e1f52d738b2189ef9ba5bd9da286b",
+  "stitches": 872,
+  "trims": 0
+ },
+ "honeycomb_40": {
+  "jumps": 0,
+  "records": 1371,
+  "sha1": "fbb62abbe6691ac8eb8f121a2945c82aaa0afbd6",
+  "stitches": 1371,
+  "trims": 0
+ }
+}

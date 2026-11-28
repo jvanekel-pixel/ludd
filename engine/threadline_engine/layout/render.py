@@ -8,7 +8,7 @@ from typing import Any
 
 import pyembroidery as pe
 
-from .. import design, fabrics, kept, quality
+from .. import design, fabrics, kept, quality, quality_fsl
 from . import appliques, branch, passes  # branch registers its "after_items" pass
 from .extras import BASTING_MIN_MM, _basting, _knockdown
 from .files import _apply_ops, _load, _move_stitches, _split_blocks, _transform
@@ -240,14 +240,25 @@ def _names(r: Rendered) -> dict[int, str]:
     return {i: info["name"] for i, info in enumerate(r.items) if info["kind"] in ("satin", "fill", "applique", "text")}
 
 
+def design_checks(layout: dict[str, Any], rendered: "Rendered", heatmap: bool = False) -> dict[str, Any]:
+    """The quality checks as this design calls for them (check() and the export preview): a 3D puff
+    satin's stitches may be up to 10.5 mm before the long-stitch check speaks, and on a fabric that
+    washes away (freestanding lace) the lace must hold together (quality_fsl)."""
+    puff = {i for i, it in enumerate(layout.get("items") or [])
+            if it.get("kind") == "satin" and (it.get("params") or {}).get("puff")}
+    out = quality.check(rendered.pattern, rendered.item_of, _names(rendered), heatmap, relaxed_long=puff)
+    out["checks"] += quality_fsl.lace_checks(layout, rendered)
+    for c in out["checks"]:
+        if "item" in c and 0 <= c["item"] < len(rendered.items):
+            c["item_id"] = rendered.items[c["item"]]["id"]
+    return out
+
+
 def check(layout: dict[str, Any], heatmap: bool = False, rendered: "Rendered | None" = None) -> dict[str, Any]:
     """Quality checks on the design as it will be sewn, plus (optionally) the density map, and
     the stabilizer to use on the chosen fabric. `rendered`: render(layout), if already made."""
     r = rendered if rendered is not None else render(layout)
-    out = quality.check(r.pattern, r.item_of, _names(r), heatmap)
-    for c in out["checks"]:
-        if "item" in c and 0 <= c["item"] < len(r.items):
-            c["item_id"] = r.items[c["item"]]["id"]
+    out = design_checks(layout, r, heatmap)
     fabric = fabrics.get(layout.get("fabric"))
     out["fabric"] = {"id": fabric["id"], "name": fabric["name"], "advice": fabrics.advice(fabric["id"])}
     return out

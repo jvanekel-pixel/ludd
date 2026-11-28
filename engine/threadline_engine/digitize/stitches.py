@@ -675,6 +675,11 @@ def top_spacing(params: SatinParams) -> float:
 
 def satin(rail_a: Sequence, rail_b: Sequence, params: SatinParams, start: Point | None = None,
           end: Point | None = None) -> tuple[list[Rec], list[str]]:
+    if params.puff and len(rail_a) >= 2 and len(rail_b) >= 2:  # refused before it is laid out
+        from . import puff
+
+        middle_mm = (cumulative(flatten(rail_a)[0])[-1] + cumulative(flatten(rail_b)[0])[-1]) / 2
+        puff.check_size(middle_mm, len(rail_a), params)
     pairs = satin_pairs(rail_a, rail_b, top_spacing(params), steady=params.puff or params.merrow)
     if params.puff or params.merrow:
         start = end = None  # puff and the patch edge sew end to end: no start or end dots
@@ -688,6 +693,11 @@ def satin(rail_a: Sequence, rail_b: Sequence, params: SatinParams, start: Point 
 
 def satin_ribbon(nodes: Sequence, width_mm: float, params: SatinParams, closed: bool = False,
                  start: Point | None = None, end: Point | None = None) -> tuple[list[Rec], list[str]]:
+    if params.puff and len(nodes) >= 2:  # refused before it is laid out
+        from . import puff
+
+        line = flatten(nodes, closed)[0]
+        puff.check_size(cumulative([*line, line[0]] if closed else line)[-1], len(nodes), params)
     pairs, corners = _ribbon(nodes, width_mm, top_spacing(params), closed)
     if not closed and (params.puff or params.merrow):
         start = end = None  # they sew end to end (a closed ring still starts at its green dot)
@@ -836,6 +846,7 @@ class FillParams:
     motif: str = "wave"  # motif fill: which motif
     motif_unit: list | None = None  # motif fill: a motif of your own, carried with the shape
     blackwork_lattice: str = "diamonds"  # blackwork fill: diamonds | grid | honeycomb | crossed
+    lace_lattice: str = "grid"  # lace fill: grid | diamonds | honeycomb
     carve: tuple = ()  # not a setting: the shape's carved lines (geometry.carve) as polylines, mm
     extra: dict[str, float] = field(default_factory=dict)  # a registered pattern's own settings (fills.Param)
 
@@ -895,6 +906,7 @@ class FillParams:
             motif=str(d.get("motif") or "wave"),
             motif_unit=lines.carried_unit(d.get("motif_unit")) if pattern == "motif" else None,
             blackwork_lattice=_choice(d, "blackwork_lattice", LATTICES, "blackwork lattice"),
+            lace_lattice=_choice(d, "lace_lattice", ("grid", "diamonds", "honeycomb"), "lace lattice"),
         )
         if not 0 <= p.pull_comp_mm <= 2:
             raise DigitizeError("Pull compensation must be between 0 and 2 mm")

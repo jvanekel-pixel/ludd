@@ -1,0 +1,23 @@
+{
+ "column_tapered": {
+  "jumps": 0,
+  "records": 436,
+  "sha1": "81a01674990eda139e9cea2d2a0974fcc3ccb707",
+  "stitches": 436,
+  "trims": 0
+ },
+ "ribbon_4mm": {
+  "jumps": 0,
+  "records": 605,
+  "sha1": "ff8bdba22db2d67e7607df8db07f74b8a1966631",
+  "stitches": 605,
+  "trims": 0
+ },
+ "ring_5mm": {
+  "jumps": 0,
+  "records": 849,
+  "sha1": "de1de6e74710f7a2cf04b175ba03eb88e558ab42",
+  "stitches": 849,
+  "trims": 0
+ }
+}
