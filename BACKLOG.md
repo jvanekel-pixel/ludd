@@ -143,3 +143,5 @@ Planned on 2026-11-24: every item in this section, and the nice-to-haves above t
 - [ ] A satin ribbon drawn exactly 1 mm wide says it was widened (a rounding hair under 1 mm; older than Phase 8, fixed for puff only)
 - [ ] Blackwork gives the almost-touch check, hidden travel and Sort colors its stitches, not its outline as lace now does: about 1.5 s in each for a 95 mm square in 3 mm cells
 - [ ] Tests that wait real time can fail while the computer is busy: the RepairDialog one above, and `leftovers.qa.test.ts` "tells the basting box and knockdown apart" (5 s timeout, once during Phase 8)
+- [ ] **Crash:** selecting a satin from True satin lettering broken into shapes (Ctrl+Alt+X) blanks the whole app: those satins keep `underlay: "auto"`, and the panel calls `.join` on it (`ObjectPanel.tsx`, the Underlay fold; there since Phase 3, with lettering from Phase 5 or earlier). A preset saved from such a satin carries it too. Seen in the browser preview during Phase 8; LUDD offers to recover the work
+- [ ] P8-B6 FCM cut file for ScanNCut: not built, the owner's decision 1 (2026-11-27) was to skip it; Brother's CanvasWorkspace imports LUDD's SVG cut file (L-051)

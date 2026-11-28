@@ -124,19 +124,18 @@ Spec: docs/phases/PHASE-07-lines-sequencing-drawing.md
 Why it matters: lace, puff, patches and multi-position hoops are what hobbyists buy StitchArtist Level 2-3, PatchArtist or a bigger machine for.
 Spec: docs/phases/PHASE-08-specialty-in-the-hoop.md
 > Verify: `python scripts/check.py --all` | Done when: a lace ornament passes the lace checks, a puff letter and a patch each render from a sample project, three shapes in one applique set stop the machine twice, and a 100 x 170 mm design saves as three files for a three-position hoop
-- [ ] P8-A1 Lace fill: grid, diamonds, honeycomb
-- [ ] P8-A2 Freestanding-lace fabric choice and the checks that the lace holds together
-- [ ] P8-A3 3D puff satin
-- [ ] P8-B1 Applique sets: several pieces from a selection, two stops
-- [ ] P8-B2 Applique border left out where a later shape covers it
-- [ ] P8-B3 Applique with open edges chosen by hand
-- [ ] P8-B4 Patch edge (faux merrow)
-- [ ] P8-B5 Make a patch, with its cut file
-- [ ] P8-B6 FCM cut file for ScanNCut (only if owner decision 1 in the spec says build)
-- [ ] P8-C1 Hoops with fixed positions; the design split into them
-- [ ] P8-C2 Positioning stickers and a hooping sheet to print
-- [ ] P8-C3 Sew from the center out (caps)
-- [ ] P8-C4 Basting box margin
+- [x] P8-A1 Lace fill: grid, diamonds, honeycomb
+- [x] P8-A2 Freestanding-lace fabric choice and the checks that the lace holds together
+- [x] P8-A3 3D puff satin
+- [x] P8-B1 Applique sets: several pieces from a selection, two stops
+- [x] P8-B2 Applique border left out where a later shape covers it
+- [x] P8-B3 Applique with open edges chosen by hand
+- [x] P8-B4 Patch edge (faux merrow)
+- [x] P8-B5 Make a patch, with its cut file
+- [x] P8-C1 Hoops with fixed positions; the design split into them
+- [x] P8-C2 Positioning stickers and a hooping sheet to print
+- [x] P8-C3 Sew from the center out (caps)
+- [x] P8-C4 Basting box margin
 
 ## Phase 9: Images & Photo Stitch
 Why it matters: photo stitch is in every big competitor but LUDD, and a one-click color fill is what beginners reach for first.
