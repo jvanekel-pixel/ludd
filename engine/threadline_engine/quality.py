@@ -30,6 +30,7 @@ LONG_MM = 7.0
 # Stitches made exactly LONG_MM long (satin-look letters, split stitches) come out a hair longer
 # after rounding to the machine's 0.1 mm grid; they are not loose stitches.
 LONG_TOLERANCE_MM = 0.15
+RELAXED_LONG_MM = 10.5  # a 3D puff satin's stitches may be this long: they lie on the foam
 GAP_MM = 0.6  # shapes closer than this but not overlapping may show fabric between them
 
 
@@ -50,6 +51,23 @@ def _segments(pattern: pe.EmbPattern) -> tuple[np.ndarray, np.ndarray]:
         else:  # jump, trim, color change, stop: the next stitch starts fresh
             prev = None
     return np.array(segs, dtype=float).reshape(-1, 4), np.array(pts, dtype=float).reshape(-1, 2)
+
+
+def _relaxed_segments(pattern: pe.EmbPattern, item_of: list[int], relaxed: set[int]) -> np.ndarray:
+    """Which of the segments _segments() finds, in its order, belong to the items in `relaxed`."""
+    out = []
+    started = False
+    for i, (_, _, cmd) in enumerate(pattern.stitches):
+        c = cmd & pe.COMMAND_MASK
+        if c == pe.STITCH:
+            if started:
+                out.append(i < len(item_of) and item_of[i] in relaxed)
+            started = True
+        elif c == pe.END:
+            break
+        else:
+            started = False
+    return np.array(out, dtype=bool)
 
 
 def _grid(segs: np.ndarray, pts: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, float]:
@@ -179,7 +197,9 @@ def _gaps(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str]) -> 
 
 
 def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[int, str] | None = None,
-          heatmap: bool = False) -> dict[str, Any]:
+          heatmap: bool = False, relaxed_long: set[int] | None = None) -> dict[str, Any]:
+    """`relaxed_long`: items (3D puff satins) whose stitches may be up to 10.5 mm before the
+    long-stitch check speaks."""
     segs, pts = _segments(pattern)
     checks: list[dict[str, Any]] = []
     result: dict[str, Any] = {"checks": checks}
@@ -236,15 +256,21 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
                 "In a stitch file, Remove tiny stitches takes them out. In shapes you drew, use a longer "
                 "stitch length or leave out tiny details.",
                 [round(float(segs[k, 2]), 2), round(float(segs[k, 3]), 2)]))
-        long_ = lengths > LONG_MM + LONG_TOLERANCE_MM
+        relaxed = (_relaxed_segments(pattern, item_of, relaxed_long) if relaxed_long and item_of is not None
+                   else np.zeros(len(segs), dtype=bool))
+        long_ = lengths > np.where(relaxed, RELAXED_LONG_MM, LONG_MM) + LONG_TOLERANCE_MM
         if long_.any():
-            k = int(np.argmax(lengths))
+            k = int(np.flatnonzero(long_)[np.argmax(lengths[long_])])
+            fix = ("For a wide satin, tick Split long stitches, make it narrower or use a fill; "
+                   "for a fill use a shorter stitch length, and for cross-stitch smaller squares.")
+            if relaxed[long_].all():  # all of them puff: Split long stitches does nothing there
+                fix = "Make the puff satin narrower: over 10 mm its stitches lie loose over the foam."
+            elif relaxed[long_].any():
+                fix += " A puff satin is never split: make it narrower."
             checks.append(_check(
                 "long", "warning", f"{int(long_.sum())} long loose stitch{'es' if long_.sum() != 1 else ''} (up to {lengths[k]:.1f} mm)",
                 "Stitches longer than about 7 mm lie loose on top, catch on fingers and washing, and pull out.",
-                "For a wide satin, tick Split long stitches, make it narrower or use a fill; "
-                "for a fill use a shorter stitch length, and for cross-stitch smaller squares.",
-                [round(float(segs[k, 0] + segs[k, 2]) / 2, 2), round(float(segs[k, 1] + segs[k, 3]) / 2, 2)]))
+                fix, [round(float(segs[k, 0] + segs[k, 2]) / 2, 2), round(float(segs[k, 1] + segs[k, 3]) / 2, 2)]))
     if item_of is not None and names:
         checks += _gaps(pattern, item_of, names)
 

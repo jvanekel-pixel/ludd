@@ -420,7 +420,8 @@ export function ObjectSections({ item, info, sel }: { item: ObjectItem; info: La
           </>
         )}
 
-        {(item.kind === "satin" || item.kind === "fill") && (
+        {item.kind === "satin" && !!p.puff && <p className="hint">Underlay: none for puff</p>}
+        {(item.kind === "fill" || (item.kind === "satin" && !p.puff)) && (
           <Sub id={`underlay-${item.kind}`} title="Underlay" summary={p.underlay == null ? "Auto" : (p.underlay as string[]).join(", ") || "None"}>
             <UnderlayButtons
               kinds={open || fillDef?.noCrossHatch ? UNDERLAY_KINDS.fill.filter((k) => k.id !== "tatami") : UNDERLAY_KINDS[item.kind]}
@@ -438,7 +439,8 @@ export function ObjectSections({ item, info, sel }: { item: ObjectItem; info: La
           {((item.kind === "run" && !lineStyleDef(p.style as string | undefined).noLength) || (item.kind === "fill" && !fillDef?.noLength)) && (
             <Stepper
               label="Length"
-              value={(p.stitch_mm as number | undefined) ?? (item.kind === "fill" ? 3.5 : 2.5)}
+              // Lace sews no stitch longer than its limit, so the box shows what sews.
+              value={Math.min((p.stitch_mm as number | undefined) ?? (item.kind === "fill" ? 3.5 : 2.5), fillDef?.id === "lace" ? fillDef.maxStitch! : Infinity)}
               step={0.1}
               min={item.kind === "fill" ? 1 : 0.5}
               max={item.kind === "fill" ? (fillDef?.maxStitch ?? 7) : 12}
@@ -472,8 +474,9 @@ export function ObjectSections({ item, info, sel }: { item: ObjectItem; info: La
           {item.kind === "fill" && <Check label="Sew from the other end (reverse)" checked={!!p.reverse} onChange={(v) => set({ reverse: v, end_mm: undefined })} hint="Or drag the red dot (where it ends) on the design" />}
           {item.kind === "satin" && (
             <>
-              <Check label="Split long stitches" checked={!!p.split_mm} onChange={(v) => set({ split_mm: v ? 7 : 0 })} hint="Wide satins get stitches that can snag; this splits them into shorter ones" />
-              {!!p.split_mm && <Stepper label="Longest" value={p.split_mm as number} step={0.5} min={2} max={12} digits={1} suffix="mm" onCommit={(v) => set({ split_mm: v })} />}
+              {/* Puff is never split: a split stitch would press the foam down. */}
+              {!p.puff && <Check label="Split long stitches" checked={!!p.split_mm} onChange={(v) => set({ split_mm: v ? 7 : 0 })} hint="Wide satins get stitches that can snag; this splits them into shorter ones" />}
+              {!p.puff && !!p.split_mm && <Stepper label="Longest" value={p.split_mm as number} step={0.5} min={2} max={12} digits={1} suffix="mm" onCommit={(v) => set({ split_mm: v })} />}
               {/* Two ticks that exclude each other. */}
               <Check label="3D puff (over foam)" checked={!!p.puff} onChange={(v) => set(v ? { puff: true, merrow: undefined } : { puff: undefined })} hint="Lay craft foam over the fabric before it sews. Twice as dense, no underlay, and the ends are capped so the spare foam tears away. The machine doesn't stop for the foam by itself: give it its own thread color, or add a stop before it." />
               <Check label="Patch edge (faux merrow)" checked={!!p.merrow && !p.puff} onChange={(v) => set(v ? { merrow: true, puff: undefined } : { merrow: undefined })} hint="Sewn to look like an overlocked patch edge: slanted stitches with a bead along the outside. For a satin 2.5 to 6 mm wide." />

@@ -57,6 +57,14 @@ FABRICS: list[dict[str, Any]] = [
         "density": 0.9, "pull_comp_mm": 0.1, "underlay": "light", "push_comp_mm": 0.1,
         "stabilizer": "Tear-away, or none for thick felt", "topping": None,
     },
+    {
+        # No fabric: only the thread is left once the stabilizer washes away, so layout.check also
+        # checks that the lace holds together (quality_fsl.py).
+        "id": "fsl", "name": "Wash-away stabilizer only (freestanding lace)", "examples": "Ornaments, bookmarks, lace edging",
+        "density": 1.0, "pull_comp_mm": 0.1, "underlay": "heavy", "push_comp_mm": 0.1,
+        "stabilizer": "Two layers of fibrous wash-away stabilizer, hooped drum-tight (not the clear film kind)",
+        "topping": None, "freestanding": True,
+    },
 ]
 _BY_ID = {f["id"]: f for f in FABRICS}
 

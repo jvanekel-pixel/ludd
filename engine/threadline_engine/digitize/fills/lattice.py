@@ -14,8 +14,9 @@ Coordinates are mm.
 
 from __future__ import annotations
 
+import heapq
 import math
-from typing import Sequence
+from typing import Callable, Sequence
 
 import numpy as np
 import shapely
@@ -281,3 +282,102 @@ def double_run_paths(segments: Sequence[Segment], stitch_mm: float, start: Point
         paths.append(path)
         here = path[-1]
     return paths
+
+
+# ---------------------------------------------------------------- joining routes (lace)
+
+
+def route_search(ways: Sequence[Segment]) -> Callable[[Sequence[Sequence[Point]]], list]:
+    """A search for the shortest routes along `ways`, lines that may cross and meet anywhere (a
+    lattice's lines and a shape's edges), joining groups of places on them (freestanding lace joins
+    the parts of its lattice with it). Returns search(groups): the routes of a shortest spanning
+    forest of the groups, as (a, i, b, j, points): a route from place i of group a to place j of
+    group b (a < b), its points the places on the ways it goes through, its two ends exactly those
+    given. A group no way leads to isn't joined, so it is left in a tree of its own, and groups that
+    share a place are joined by a route of one point. Places not on the ways are ignored.
+
+    Every route is as short as a way between its two groups can be, and every computer finds the
+    same ones: lengths are counted in ten-thousandths of a mm, so a last digit can't choose between
+    two equally long routes, and of those the one first in a fixed order of the places (upper
+    first, then left) is taken, at each step back along it. One search runs from every group's
+    places at once (Mehlhorn's way to a spanning tree of shortest routes), so many groups cost no
+    more than a few.
+    """
+    at, keys, links = _graph(ways)
+    found = _Nodes()
+    for p in at:
+        found(p)  # each place's own number, as _graph gave it
+    count = len(at)
+    rank = [0] * count
+    for r, k in enumerate(sorted(range(count), key=lambda k: (keys[k], k))):
+        rank[k] = r
+
+    def weight(u: int, v: int) -> int:
+        return max(1, round(math.hypot(at[v][0] - at[u][0], at[v][1] - at[u][1]) * 10_000))
+
+    def search(groups: Sequence[Sequence[Point]]) -> list:
+        owner: dict[int, int] = {}  # the group whose places each place reached is nearest
+        origin: dict[int, int] = {}  # ...and which of its places (the index in the group)
+        length: dict[int, int] = {}
+        back: dict[int, int] = {}  # the step back towards it
+        candidates = []  # (order, u, v, a, i, b, j): a link between two groups, over the edge u-v
+        for g, places in enumerate(groups):
+            for i, p in enumerate(places):
+                k = found((float(p[0]), float(p[1])))
+                if k >= count:
+                    continue
+                if k not in owner:
+                    owner[k], origin[k], length[k] = g, i, 0
+                elif owner[k] != g:
+                    candidates.append(((0, rank[k], rank[k], g, i), k, k, owner[k], origin[k], g, i))
+        queue = [(0, rank[k], k) for k in owner if any(owner.get(n) != owner[k] for n in links.get(k, ()))]
+        heapq.heapify(queue)
+        done: set[int] = set()
+        while queue:
+            d, _, u = heapq.heappop(queue)
+            if u in done:
+                continue
+            done.add(u)
+            for v in links.get(u, ()):
+                reach = d + weight(u, v)
+                old = length.get(v)
+                if old is None or reach < old or (reach == old and v in back and rank[u] < rank[back[v]]):
+                    length[v], back[v], owner[v], origin[v] = reach, u, owner[u], origin[u]
+                    heapq.heappush(queue, (reach, rank[v], v))
+        for u in owner:
+            for v in links.get(u, ()):
+                if u < v and v in owner and owner[u] != owner[v]:
+                    low, high = sorted((rank[u], rank[v]))
+                    candidates.append(((length[u] + weight(u, v) + length[v], low, high, 0, 0), u, v,
+                                       owner[u], origin[u], owner[v], origin[v]))
+
+        tree = list(range(len(groups)))  # which groups are joined already (a union-find)
+
+        def top(g: int) -> int:
+            while tree[g] != g:
+                tree[g] = tree[tree[g]]
+                g = tree[g]
+            return g
+
+        def trail(k: int) -> list[int]:
+            steps = [k]
+            while steps[-1] in back:
+                steps.append(back[steps[-1]])
+            return steps
+
+        routes = []
+        for _, u, v, a, i, b, j in sorted(candidates, key=lambda c: c[0]):
+            if top(a) == top(b):
+                continue
+            tree[top(a)] = top(b)
+            numbers = trail(u)[::-1] + (trail(v) if u != v else [])
+            if a > b:
+                a, i, b, j, numbers = b, j, a, i, numbers[::-1]
+            points = [at[k] for k in numbers]
+            points[0] = groups[a][i]
+            if len(points) > 1:
+                points[-1] = groups[b][j]
+            routes.append((a, i, b, j, points))
+        return routes
+
+    return search

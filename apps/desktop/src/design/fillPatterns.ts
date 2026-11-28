@@ -159,6 +159,30 @@ export const FILL_PATTERN_DEFS: FillPatternDef[] = [
     summary: "label",
   },
   {
+    id: "lace",
+    label: "Lace",
+    title: "A lattice of double lines that holds together with no fabric under it: freestanding lace",
+    open: true,
+    noSpacing: true,
+    maxStitch: 2.5,
+    choices: [
+      {
+        key: "lace_lattice",
+        label: "Lattice",
+        def: "grid",
+        title: "The shape of the cells",
+        options: [
+          { id: "grid", label: "Grid", title: "Level and upright squares" },
+          { id: "diamonds", label: "Diamonds", title: "Squares standing on their points" },
+          { id: "honeycomb", label: "Honeycomb", title: "Six-sided cells, the cell size across their flat sides" },
+        ],
+      },
+    ],
+    fields: [{ key: "lace_mm", label: "Cell size", def: 3, min: 1.5, max: 8, step: 0.5, digits: 1, suffix: "mm", title: "How big each cell is" }],
+    hint: "For freestanding lace, set Stitching on to Wash-away stabilizer and add a satin border (Shift+B).",
+    summary: "label",
+  },
+  {
     id: "blackwork",
     label: "Blackwork",
     title: "A lattice of double lines, like hand blackwork",
