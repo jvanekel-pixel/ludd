@@ -5,11 +5,35 @@ from __future__ import annotations
 import math
 
 import pyembroidery as pe
+import pytest
 
 from test_split_positions import HOOP, read_back
 from threadline_engine import layout
+from threadline_engine.digitize.patch import build
+from threadline_engine.layout import center_out_order, optimize_order
 from threadline_engine.layout.extras import _basting
 from threadline_engine.layout.model import Block
+
+
+def _patch_with_things_on_it() -> list:
+    """A fabric patch with two small shapes drawn on it before its edge, all in one thread."""
+    red = {"color": "#aa0000", "name": "Red", "catalog": "", "brand": ""}
+    made = build("circle", 60, 60, 3.5, "fabric")["objects"]
+    base, edge = [{**o, "id": i, "thread": red, "transform": {}, "threads": [], "ops": []}
+                  for i, o in zip(("base", "edge"), made)]
+    on_it = [{"id": i, "kind": "fill", "geometry": {"outline": [[x, y, "c"], [x + 8, y, "c"], [x + 8, y + 8, "c"],
+                                                                [x, y + 8, "c"]]},
+              "params": {}, "thread": red, "transform": {}, "threads": [], "ops": []}
+             for i, x, y in (("star", -20, -4), ("dot", 12, -4))]
+    return [base, *on_it, edge]
+
+
+@pytest.mark.parametrize("reorder", [optimize_order, center_out_order])
+def test_a_patch_edge_stays_last_in_both_ordering_commands(reorder):
+    """Track B found the shortest order moving a patch's edge early; neither command may."""
+    d = {"items": _patch_with_things_on_it()}
+    order = reorder(d)["order"]
+    assert order[0] == "base" and order[-1] == "edge", order
 
 
 def _box_stitches(width_units: float) -> int:
