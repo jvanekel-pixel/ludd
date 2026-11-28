@@ -46,8 +46,8 @@ BEND_PART_POINTS = 1000  # where a stretch bends is worked out this many of its 
 ON_LINE_MM = 0.002  # a point this near a line is on it
 EDGE_PIECE_MM = 3.0  # edges are given to the route search in pieces at most this long
 WARN_STITCHES = 60_000  # a bigger lace says it is a very long sew-out
-# Limits, each checked by a count before the work it guards (with the slowest design each lets
-# through, the fill takes a few seconds).
+# Limits, each checked by a count before the work it guards. The slowest designs they let through,
+# far bigger than any hoop, fill in under a minute.
 MAX_OUTLINE_POINTS = 20_000  # points along the shape's edges (curves: one about every 0.25 mm, some 5 m)
 MAX_LATTICE_LINES = 250_000  # lines from crossing to crossing over the shape's box, before any are laid
 MAX_SEPARATE_PARTS = 3_000  # parts of the lattice apart, and edges to run, before any route is searched
