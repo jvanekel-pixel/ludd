@@ -2,10 +2,26 @@
 
 from __future__ import annotations
 
+import math
+
 import pyembroidery as pe
 
 from test_split_positions import HOOP, read_back
 from threadline_engine import layout
+from threadline_engine.layout.extras import _basting
+from threadline_engine.layout.model import Block
+
+
+def _box_stitches(width_units: float) -> int:
+    """How many records the basting box has round a design this wide (0.1 mm units), 5 mm out."""
+    recs = [[0.0, 0.0, pe.STITCH, 0, 0], [width_units, 200.0, pe.STITCH, 0, 1]]
+    return len(_basting([Block({}, recs)], 5.0).recs)
+
+
+def test_a_basting_box_counts_its_stitches_the_same_on_every_computer():
+    """A side a last digit over a whole number of stitches (30 mm + 5 mm each side = 40 mm, ten 4 mm
+    stitches) must not gain an eleventh."""
+    assert _box_stitches(math.nextafter(300.0, math.inf)) == _box_stitches(300.0)
 
 
 def _one_stitch_by_the_edge(tmp_path) -> str:
