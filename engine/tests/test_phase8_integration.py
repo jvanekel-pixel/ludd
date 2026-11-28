@@ -125,6 +125,13 @@ def test_the_lace_ornament_sample_passes_the_lace_checks_until_its_border_goes()
     assert "fsl_border" in [c["code"] for c in layout.check(bare)["checks"]]
 
 
+@pytest.mark.parametrize("ludd", sorted(SAMPLES.glob("*.ludd")), ids=lambda p: p.stem)
+def test_sample_underlays_are_ones_the_apps_panel_can_show(ludd):
+    """The app shows Auto underlay as no setting at all: a shape saved with "auto" breaks its panel."""
+    for it in project.open_project(str(ludd))["layout"]["items"]:
+        assert isinstance((it.get("params") or {}).get("underlay", []), list), it.get("name")
+
+
 @pytest.mark.parametrize("name", ["Puff letter", "Patch"])
 def test_the_puff_and_patch_samples_open_without_check_cards(name):
     assert layout.check(_sample(name))["checks"] == []

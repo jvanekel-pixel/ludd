@@ -153,8 +153,9 @@ def lace_ornament() -> dict:
     satin border round it and a small hanging ring that overlaps the border."""
     circle = ellipse(0, 2, 30, 30, 16)
     return doc("Lace ornament", [
+        # (No underlay set: Auto, as the app's panel shows it.)
         obj("fill", {"outline": circle}, IVORY, "Lace", pattern="lace", lace_lattice="honeycomb", lace_mm=3,
-            stitch_mm=2.5, underlay="auto"),
+            stitch_mm=2.5),
         obj("satin", {"nodes": circle, "width_mm": 3, "closed": True}, IVORY, "Border", spacing_mm=0.4),
         obj("satin", {"nodes": ellipse(0, -31, 4, 4, 8), "width_mm": 2.5, "closed": True}, IVORY, "Hanging ring",
             spacing_mm=0.4),

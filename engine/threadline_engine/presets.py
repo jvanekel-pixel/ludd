@@ -2,7 +2,7 @@
 
 A preset file (.luddpreset) is {"format": "ludd-preset", "version": 1, "name": ..., "kind":
 "run" | "satin" | "fill" | "applique", "params": {...}, "width_mm"?: a satin ribbon's width,
-"note"?: ...}. Yours are kept in LUDD's data folder (presets/<slug>.luddpreset); five come built
+"note"?: ...}. Yours are kept in LUDD's data folder (presets/<slug>.luddpreset); seven come built
 in.
 
 A preset never holds what belongs to one shape: its direction and angle lines, where it starts
@@ -90,6 +90,13 @@ _BUILT_IN = (
      "A 2 mm satin with a run of stitches under its middle."),
     ("felt-applique", "Felt applique", "applique", {"cover_width_mm": 2.5, "tack": "run", "placement": True}, None,
      "A narrow border over a straight tack-down, for felt and other fabric that doesn't fray."),
+    # (No underlay set: Auto, which for lace is a run along its edges.)
+    ("lace-3mm-grid", "Lace, 3 mm grid", "fill",
+     {"pattern": "lace", "lace_lattice": "grid", "lace_mm": 3.0, "stitch_mm": 2.5}, None,
+     "Freestanding lace in 3 mm squares, for wash-away stabilizer. Give it a satin border."),
+    ("lace-2mm-honeycomb", "Lace, 2 mm honeycomb", "fill",
+     {"pattern": "lace", "lace_lattice": "honeycomb", "lace_mm": 2.0, "stitch_mm": 2.5}, None,
+     "Finer freestanding lace in 2 mm honeycomb cells, for wash-away stabilizer. Give it a satin border."),
 )
 
 
