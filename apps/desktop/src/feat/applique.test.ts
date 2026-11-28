@@ -188,6 +188,30 @@ describe("open edges", () => {
     expect(openAfterDelete([1, 3], 2, 5)).toEqual([2]);
   });
 
+  /** Add points (K), then click these points after the old ones and finish. */
+  async function addPoints(id: string, redraw: (old: PathNode[]) => PathNode[]) {
+    select(id);
+    A.continueDrawing();
+    const pen = useStore.getState().pen!;
+    useStore.getState().setPen({ ...pen, a: redraw(pen.a) });
+    await A.penFinish();
+    await A.whenIdle();
+  }
+
+  it("Add points (K) keeps an open closing edge open on every new part of it", async () => {
+    setDoc(lay([app("a", 0, undefined, {}, { open_edges: [1, 3] })]), ["a"]);
+    await addPoints("a", (old) => [...old, [-3, 8, "c"], [-3, 3, "c"]]);
+    expect((item("a").geometry as { outline: PathNode[] }).outline).toHaveLength(6);
+    expect(open("a")).toEqual([1, 3, 4, 5]); // edge 3 was the closing one: now 3, 4 and 5
+  });
+
+  it("Add points (K) sews whatever it redraws", async () => {
+    setDoc(lay([app("a", 0, undefined, {}, { open_edges: [1, 2, 3] })]), ["a"]);
+    // Backspace takes the last point back, and another goes in its place: edges 2 and 3 are new.
+    await addPoints("a", (old) => [...old.slice(0, 3), [2, 14, "c"], [0, 10, "c"]]);
+    expect(open("a")).toEqual([1]);
+  });
+
   const ctx: CanvasCtx = { toMm: (e) => [e.clientX, e.clientY], pxMm: () => 0.1, redraw: () => undefined };
   const click = (x: number, y: number, button = 0) => runCanvasTool("down", { clientX: x, clientY: y, button, pointerId: 1 } as PointerEvent, ctx);
 

@@ -85,7 +85,7 @@ import { canFit, nextFit } from "./satinFit";
 import { acceptGuess, loadTraceModel, nextGuess, setSpacing, setSpread } from "./autoTrace";
 import * as feat from "./features";
 import { finishAngleLine } from "./feat/angleLines";
-import { openAfterDelete, openAfterInsert, renumbered } from "./feat/applique";
+import { openAfterDelete, openAfterInsert, openAfterRedraw, renumbered } from "./feat/applique";
 import { cancelCarve, finishCarve } from "./feat/carve";
 import { nudgeLetter, pruneLetterEdits, recolorRuns } from "./feat/letters";
 import { loadPrefs, savePrefs } from "./prefs";
@@ -1127,7 +1127,11 @@ export async function penFinish(opts: { close?: boolean } = {}) {
     const id = pen.replaceId;
     // Keep what the pen doesn't draw (a fill's holes, a closed line, a satin's width).
     const drawn = pen.kind === "fill" ? { outline: points } : { nodes: points, ...closed };
-    const next = updateObject(layout, id, (o) => ({ ...o, geometry: { ...o.geometry, ...drawn } }) as ObjectItem);
+    const next = updateObject(layout, id, (o) => {
+      const out = { ...o, geometry: { ...o.geometry, ...drawn } } as ObjectItem;
+      // An applique's open edges are numbered round its outline.
+      return o.kind === "applique" ? renumbered(out, (open) => openAfterRedraw(open, o.geometry.outline, points)) : out;
+    });
     if (await commit(next)) useStore.getState().select(id);
     return;
   }

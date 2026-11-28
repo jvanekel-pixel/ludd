@@ -32,6 +32,18 @@ export function openAfterDelete(open: readonly number[], k: number, n: number): 
   return tidy(out);
 }
 
+/** The open edges once the pen redraws an outline from `before` to `after` (Add points, K): edges
+ *  between points it left alone stay as they were; if every old point is still there, an open
+ *  closing edge stays open on each new part of it; whatever was redrawn is sewn. */
+export function openAfterRedraw(open: readonly number[], before: readonly PathNode[], after: readonly PathNode[]): number[] {
+  let same = 0;
+  while (same < before.length && same < after.length && before[same][0] === after[same][0] && before[same][1] === after[same][1]) same++;
+  const kept = open.filter((s) => s < same - 1);
+  const closing = before.length - 1;
+  if (same === before.length && open.includes(closing)) for (let s = closing; s < after.length; s++) kept.push(s);
+  return tidy(kept);
+}
+
 /** A shape's settings with these open edges (none: the setting goes). */
 export function withOpenEdges<T extends object>(params: T, open: readonly number[]): T {
   const { open_edges: _old, ...rest } = params as Record<string, unknown>;
