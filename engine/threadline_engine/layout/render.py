@@ -10,7 +10,7 @@ import pyembroidery as pe
 
 from .. import design, fabrics, kept, quality
 from . import appliques, branch, passes  # branch registers its "after_items" pass
-from .extras import BASTING_MIN_MM, _basting, _knockdown
+from .extras import BASTING_MIN_MM, _basting, _knockdown, basting_margin
 from .files import _apply_ops, _load, _move_stitches, _split_blocks, _transform
 from .joins import _join_same_thread_objects, _merge_same, _sort_by_thread
 from .model import SCALE_WARN, Block, LayoutError, Transform, _mm, _stitch_bounds
@@ -162,8 +162,7 @@ def render(layout: dict[str, Any]) -> Rendered:
 
     basting = layout.get("basting") or {}
     if basting.get("enabled"):
-        margin = _mm(basting.get("margin_mm", 5))
-        margin = 5.0 if margin is None else margin
+        margin = basting_margin(basting.get("margin_mm"))
         fit = basting.get("fit_mm")
         b = _stitch_bounds([r for blk in all_blocks for r in blk.recs])
         if b and isinstance(fit, list) and len(fit) == 2 and all(_mm(v) for v in fit):

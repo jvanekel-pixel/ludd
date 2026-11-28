@@ -1,0 +1,22 @@
+{
+ "five_letters": {
+  "jumps": 4,
+  "records": 734,
+  "sha1": "dbeb36bbfb052f8b46ed837b7f2ae755ad7e2909",
+  "stitches": 726,
+  "threads": [
+   "#cc2222"
+  ],
+  "trims": 3
+ },
+ "three_motifs": {
+  "jumps": 2,
+  "records": 164,
+  "sha1": "6f9439b0acffb6e4f058d07e2b2ac137dac83095",
+  "stitches": 159,
+  "threads": [
+   "#cc2222"
+  ],
+  "trims": 2
+ }
+}

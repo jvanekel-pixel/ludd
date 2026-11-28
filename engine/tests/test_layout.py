@@ -491,6 +491,27 @@ def test_qa4_basting_box_comes_in_to_fit_the_hoop():
     assert any(w["code"] == "basting_fit" for w in s["warnings"])
 
 
+def test_basting_margin_is_clamped():
+    """The basting box's margin: 2 to 20 mm (5 if it isn't a number), and still brought in to fit
+    the hoop."""
+    d = _fill("a", 0, 0, 30, 20, "#ff0000")
+    plain = layout.render_summary({"items": [d]})["info"]["bounds_mm"]
+
+    def margin(value, **box):
+        basting = {"enabled": True, **({} if value == "absent" else {"margin_mm": value}), **box}
+        b = layout.render_summary({"items": [d], "basting": basting})["info"]["bounds_mm"]
+        gaps = [plain[0] - b[0], plain[1] - b[1], b[2] - plain[2], b[3] - plain[3]]
+        assert max(gaps) - min(gaps) < 0.02, gaps
+        return round(gaps[0], 1)
+
+    assert [margin(v) for v in (7, 2, 20)] == [7, 2, 20]
+    assert [margin(v) for v in (30, 1000, 20.5)] == [20, 20, 20]
+    assert [margin(v) for v in (1, 0, -8)] == [2, 2, 2]
+    assert [margin(v) for v in ("absent", None, "9", True, float("nan"))] == [5] * 5
+    # Clamped, it still comes in to fit the hoop.
+    assert margin(40, fit_mm=[40, 40]) == pytest.approx(4.8, abs=0.2)
+
+
 def test_qa4_a_stop_in_a_drawn_shape_is_dropped_with_a_note_once_the_shape_changes():
     obj = _fill("a", 0, 0, 20, 20, "#ff0000")
     r = layout.render({"items": [obj]})
