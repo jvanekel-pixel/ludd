@@ -412,10 +412,10 @@ Step 0 contracts beyond section 6: `stitches.top_spacing()` spaces a puff or pat
 
 Tracks A, B and C were each built by a worker in its own worktree and merged C, B, A. B1 to B5 are built, P8-B3 (open edges) among them; P8-B6 (FCM) is skipped (decision 1).
 
-Where the build differs from the spec, one line each:
+Where the build differs from the spec, or settles what it left open, one line each:
 - A: lace is one `FillPattern` with `parts` (one lattice per fill), with its own line cutter (tested equal to `clip_segments`, which took about 90 s on 1,024 pieces). A new `lattice.route_search` joins the parts: shortest routes along lattice lines and the outline (a spanning forest; lengths in 1/10,000 mm, ties to the upper-left), sewn out and back; it jumps only where no line or edge leads. Lines only in the 0.3 mm margin, and bits under 0.8 mm, only carry routes. On 245 random shapes thread lay at most 0.23 mm off a line or edge and 0.37 mm outside the shape. `tile_segments`, `clip_segments` and `double_run_paths` are unchanged.
 - A: "whole cells" are counted as laid from the shape's middle; size notes never suggest a cell outside 1.5 to 8 mm; the border check also checks holes (one card per lace, at most five); single lines share one card; a design too big to check says so; the basting box doesn't count.
-- A: puff's caps follow the whole holding run; the hand-sewn look moves only puff's top; the false "Widened" note at exactly 1 mm is fixed for puff only.
+- A: between its two caps the needle goes along the holding run again, in the same holes; the hand-sewn look moves only puff's top; the false "Widened" note at exactly 1 mm is fixed for puff only.
 - B: a border is left out only where something really hides it (applique fabric, patch bases, rows at covering density, satins); gaps under 3 mm sew through; cut ends reach about 1.5 mm under the cover.
 - B: a patch edge outside 2.5 to 6 mm warns instead of being refused; the hand-sewn look moves only its top; its stitches split at 7 mm; it ignores the underlay setting. A thread patch's background has its own shrink and a fixed fill start.
 - B: after an applique that ends on a stop, the next move is always a jump; a no-cover set member's dropped stop number goes to the next move.
