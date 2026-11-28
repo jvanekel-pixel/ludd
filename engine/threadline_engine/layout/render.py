@@ -9,7 +9,7 @@ from typing import Any
 import pyembroidery as pe
 
 from .. import design, fabrics, kept, quality
-from . import branch, passes  # branch registers its "after_items" pass
+from . import appliques, branch, passes  # branch registers its "after_items" pass
 from .extras import BASTING_MIN_MM, _basting, _knockdown
 from .files import _apply_ops, _load, _move_stitches, _split_blocks, _transform
 from .joins import _join_same_thread_objects, _merge_same, _sort_by_thread
@@ -37,6 +37,8 @@ def render(layout: dict[str, Any]) -> Rendered:
     layout, warnings = passes.run_before_items(layout)
     # Branches (layout/branch.py): members start and end where their path needs them.
     items = branch.prepared_items(layout)
+    # Applique sets and partial cover (layout/appliques.py).
+    items = appliques.prepared_items({**layout, "items": items})
     all_blocks: list[Block] = []
     item_info: list[dict[str, Any]] = []
 
@@ -68,6 +70,9 @@ def render(layout: dict[str, Any]) -> Rendered:
             blocks, geo, obj_warnings = _object_blocks(it, idx, layout.get("fabric"))
             obj_warnings = list(obj_warnings)
             blocks = _apply_ops(blocks, it.get("ops") or [], jt_mm, obj_warnings, generated=True)
+            if it.get("sew_last"):
+                for blk in blocks:
+                    blk.sew_last = True
             # A shape measures as itself, whatever a pass left out of it: the size boxes, the
             # selection and alignment use these bounds, and a typed width resizes from them.
             measured = blocks

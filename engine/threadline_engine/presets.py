@@ -53,12 +53,15 @@ _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # every file name LUDD gives one 
 
 # What belongs to one shape, never to a preset.
 ONE_SHAPE = frozenset({"angle_deg", "reverse", "start_mm", "end_mm", "angle_line", "angle_lines",
-                       "ripple_center", "blend_flip", "push_comp_mm", "carve"})
+                       "ripple_center", "blend_flip", "push_comp_mm", "carve",
+                       # An applique's own: how it meets other shapes, a patch base's missing border,
+                       # its open edges, and the gaps a render works out for partial cover.
+                       "cover_under", "no_cover", "open_edges", "cover_gaps"})
 # Lock stitches are read outside the settings classes (stitches.generate_parts).
 LOCKS = frozenset({"tie_in", "tie_off", "tie_style"})
 _NOT_SETTINGS = frozenset({"extra", "underlay_spacing_mm"})  # fields from_dict never reads
 
-_ON_OFF = frozenset({"comp_by_width", "auto_widen", "placement", "tie_in", "tie_off"})
+_ON_OFF = frozenset({"comp_by_width", "auto_widen", "placement", "tie_in", "tie_off", "puff", "merrow"})
 # Settings chosen by name: the names this version has, and what to call the choice.
 _CHOICES = {
     "style": (lambda: lines.REGISTRY, "line style"),
@@ -70,6 +73,7 @@ _CHOICES = {
     "tie_style": (lambda: ("standard", "triangle", "backtack"), "lock stitch shape"),
     "motif_side": (lambda: ("center", "left", "right"), "motif side"),
     "blackwork_lattice": (lambda: ("diamonds", "grid", "honeycomb", "crossed"), "blackwork lattice"),
+    "lace_lattice": (lambda: ("grid", "diamonds", "honeycomb"), "lace lattice"),
 }
 _UNDERLAYS = {"satin": ("center", "edge", "zigzag"), "fill": ("edge", "tatami")}
 _COLOR = re.compile(r"#[0-9a-fA-F]{6}")

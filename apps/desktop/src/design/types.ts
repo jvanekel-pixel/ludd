@@ -196,6 +196,10 @@ export type SatinParams = {
   spacing_mm?: number;
   pull_comp_mm?: number;
   underlay?: ("center" | "edge" | "zigzag")[];
+  /** 3D puff: sewn over craft foam (denser, no underlay, open ends capped). */
+  puff?: boolean;
+  /** A patch's edge, sewn to look overlocked (faux merrow). */
+  merrow?: boolean;
   /** "Hand-sewn look", 0 to 100%. */
   hand_pct?: number;
   /** Push compensation ("End trim"), not built yet. */
@@ -217,7 +221,8 @@ export type FillPattern =
   | "maze"
   | "ripple"
   | "mesh"
-  | "blackwork";
+  | "blackwork"
+  | "lace";
 /** How the needle points of neighboring rows line up. */
 export type Weave = "standard" | "brick" | "twill" | "smooth" | "random";
 /** Which row ends are feathered: left and right are as the rows run at angle 0. */
@@ -264,6 +269,9 @@ export type FillParams = {
   /** blackwork: the size of one cell of the lattice, 3 to 12 mm (5), and which lattice ("diamonds"). */
   blackwork_mm?: number;
   blackwork_lattice?: "diamonds" | "grid" | "honeycomb" | "crossed";
+  /** lace (freestanding lace): the size of one cell, 1.5 to 8 mm (3), and which lattice ("grid"). */
+  lace_mm?: number;
+  lace_lattice?: "grid" | "diamonds" | "honeycomb";
   angle_deg?: number;
   /** Where its purple direction dots were left (they set angle_deg). */
   angle_line?: [[number, number], [number, number]];
@@ -286,6 +294,12 @@ export type AppliqueParams = {
   tack?: "zigzag" | "run";
   /** Sew a placement line first (off when pre-cut pieces are placed by eye). */
   placement?: boolean;
+  /** The border where a later shape covers the edge: sewn anyway ("keep") or left out ("skip"). */
+  cover_under?: "keep" | "skip";
+  /** Placement and tack-down only, no border (a patch's base). */
+  no_cover?: boolean;
+  /** Outline segments left unsewn; segment i runs from point i to point i + 1. */
+  open_edges?: number[];
 };
 
 type ObjectBase = {
@@ -296,6 +310,10 @@ type ObjectBase = {
   group?: string;
   /** Shapes with the same branch id are sewn as one path, with one start and one end. */
   branch?: string;
+  /** Appliques with the same set id share their two stops. */
+  applique_set?: string;
+  /** New shapes are added before it, so it keeps sewing last (a patch's edge). */
+  sew_last?: boolean;
   thread: Thread;
   transform: Transform;
   threads: (Thread | null)[];
@@ -353,6 +371,8 @@ export type TextItem = {
   envelope?: { type: Envelope; amount: number };
   /** Letters stacked top to bottom. */
   vertical?: boolean;
+  /** The order the letters sew in: left to right ("normal") or from the middle out. */
+  sew_order?: "normal" | "center_out";
   /** Changes to single letters, by letter number (0 = the first character that draws something). */
   letter_edits?: Record<string, LetterEdit>;
   monogram_style?: MonogramStyle;
@@ -446,6 +466,8 @@ export type Fabric = {
   examples: string;
   stabilizer: string;
   topping: string | null;
+  /** No fabric is left once the stabilizer washes away (freestanding lace): LUDD checks the lace. */
+  freestanding?: boolean;
 };
 
 /** A quality check: what's wrong, why it matters and what to do, and where. */
@@ -467,7 +489,18 @@ export type ConvertResult = {
   skipped: string[];
 };
 
-export type Hoop = { id: string; name: string; width_mm: number; height_mm: number };
+export type Hoop = {
+  id: string;
+  name: string;
+  width_mm: number;
+  height_mm: number;
+  /** A multi-position hoop: the fields it is moved between without re-hooping. `width_mm` and
+   *  `height_mm` are then the whole area they reach. */
+  positions?: HoopPosition[];
+};
+/** One position's sewing field: its center measured from the hoop's center, and its size. A field
+ *  with `rotate: 180` is sewn turned half a turn. */
+export type HoopPosition = { id: string; name: string; x_mm: number; y_mm: number; width_mm: number; height_mm: number; rotate?: 0 | 180 };
 
 export type Machine = {
   id: string;

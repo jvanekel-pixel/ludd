@@ -191,14 +191,15 @@ def _blocks_overlap(a: Block, b: Block) -> bool:
 def _sort_by_thread(blocks: list[Block]) -> tuple[list[Block], int]:
     """Blocks grouped by thread, in order of first appearance (stable within a thread). A block only
     moves forward to join its thread if nothing it would move ahead of overlaps it: otherwise that
-    shape would end up on top of it. Returns the blocks and how many stayed apart for that reason.
+    shape would end up on top of it. A block that sews last (a patch's edge) never moves forward.
+    Returns the blocks and how many stayed apart because they would be covered.
     Only reorders: joining happens afterwards, on the final order."""
     out: list[Block] = []
     held = 0
     for b in blocks:
         k = _thread_key(b.thread)
         last = max((i for i, o in enumerate(out) if _thread_key(o.thread) == k), default=-1)
-        if last < 0 or last == len(out) - 1:
+        if b.sew_last or last < 0 or last == len(out) - 1:
             out.append(b)
         elif any(_blocks_overlap(b, o) for o in out[last + 1:]):
             out.append(b)

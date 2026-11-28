@@ -53,6 +53,7 @@ class Block:
     sources: list[tuple[int, int]] = field(default_factory=list)  # (item, source block)
     original: dict[str, str] | None = None  # the file's thread, before any recolor
     digitized: bool = False  # from a drawn object (not a stitch file)
+    sew_last: bool = False  # a shape that sews last (a patch's edge): Sort colors never moves it earlier
 
 
 def _thread_dict(t: pe.EmbThread | None) -> dict[str, str]:

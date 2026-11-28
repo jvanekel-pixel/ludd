@@ -1003,8 +1003,10 @@ export function defaultsFor(kind: ObjectKind): Record<string, unknown> {
   return withoutDeadCrossHatch<Record<string, unknown>>({ ...DEFAULT_PARAMS[kind], ...(loadPrefs().objectDefaults?.[kind] ?? {}) });
 }
 
-/** Settings that belong to one shape, not to the next one you draw. */
-const NOT_REMEMBERED = new Set(["angle_deg", "reverse", "angle_lines", "ripple_center", "blend_flip"]);
+/** Settings that belong to one shape, not to the next one you draw: puff and the patch edge too
+ *  (a new satin or border is never puffed or merrowed by surprise). */
+const NOT_REMEMBERED = new Set(["angle_deg", "reverse", "angle_lines", "ripple_center", "blend_flip",
+  "puff", "merrow", "cover_under", "no_cover", "open_edges"]);
 
 function rememberDefaults(kind: ObjectKind, patch: Record<string, unknown>) {
   const all = { ...(loadPrefs().objectDefaults ?? {}) };

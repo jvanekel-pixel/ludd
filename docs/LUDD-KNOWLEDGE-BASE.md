@@ -1831,6 +1831,8 @@ drawing a satin).
 | Placement guides… | `Alt+Shift+G` | `text.placement` |
 | Add a buttonhole | `Alt+B` | `object.buttonhole` |
 | Add an eyelet | `Alt+E` | `object.eyelet` |
+| Print positioning stickers… | `Mod+Alt+K` | `file.printStickers` |
+| Sew from the center out (caps) | `Alt+Shift+K` | `layout.centerOut` |
 | Repair this design… | `Mod+Alt+D` | `stitch.repair` |
 | Remove stitches hidden under what's on top | `Alt+Shift+H` | `stitch.removeHidden` |
 | Thin out dense spots | `Alt+Shift+D` | `stitch.declump` |
@@ -1847,6 +1849,8 @@ drawing a satin).
 | Add a triangle | `Mod+Alt+6` | `shape.triangle` |
 | Add a polygon | `Mod+Alt+7` | `shape.polygon` |
 | Add a heart | `Mod+Alt+8` | `shape.heart` |
+| Make a patch… | `Alt+Shift+C` | `tool.patch` |
+| Make an applique from the selection | `Alt+Shift+Q` | `applique.fromSelection` |
 <!-- COMMANDS:END -->
 
 ---

@@ -8,9 +8,14 @@ from typing import Any
 import pyembroidery as pe
 
 from . import joins
-from .model import M, Block, _thread_key
+from .model import M, Block, LayoutError, _thread_key
 from .objects import OBJECT_KINDS
 from .render import render
+
+
+def center_out_order(layout: dict[str, Any], ids: list | None = None) -> dict[str, Any]:
+    """Sew from the center out, for caps (P8-C3): {order, moved, texts}."""
+    raise LayoutError("not built yet")
 
 
 def optimize_order(layout: dict[str, Any]) -> dict[str, Any]:

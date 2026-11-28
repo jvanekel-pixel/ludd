@@ -82,6 +82,7 @@ export function itemMenu(item: LayoutItem | undefined, several: boolean): Contex
     ...(shape ? [c("tool.knife")] : []),
     ...(kind === "satin" ? [c("satin.otherWay")] : []),
     ...(shape ? [c("object.border"), c("object.offset")] : []),
+    ...(shape ? [c("applique.fromSelection", "Make an applique from the selection")] : []),
     ...together,
     SEP,
     ...ORDER,

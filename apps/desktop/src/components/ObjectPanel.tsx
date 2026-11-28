@@ -5,6 +5,7 @@ import { command, convertObject, hasOwnDefaults, resetDefaults, saveAppliqueSvg,
 import { FILL_PATTERN_DEFS, fillPatternDef, type Field } from "../design/fillPatterns";
 import { LINE_STYLE_DEFS, lineStyleDef } from "../design/lineStyles";
 import { angleLines, followedText } from "../feat/angleLines";
+import { AppliqueExtras } from "./AppliqueExtras";
 import { isRibbon, type LayoutItemInfo, type ObjectItem, type Thread } from "../design/types";
 import { useStore } from "../store";
 import { Row, Section, Sub, type SelKind } from "./Accordion";
@@ -410,6 +411,7 @@ export function ObjectSections({ item, info, sel }: { item: ObjectItem; info: La
                 ))}
               </div>
             </Row>
+            <AppliqueExtras item={item} />
             <Row label="">
               <button onClick={() => void saveAppliqueSvg()} title="The piece's outline at real size, for a cutting machine or to print and cut">
                 Save cut file (SVG)…
@@ -472,6 +474,9 @@ export function ObjectSections({ item, info, sel }: { item: ObjectItem; info: La
             <>
               <Check label="Split long stitches" checked={!!p.split_mm} onChange={(v) => set({ split_mm: v ? 7 : 0 })} hint="Wide satins get stitches that can snag; this splits them into shorter ones" />
               {!!p.split_mm && <Stepper label="Longest" value={p.split_mm as number} step={0.5} min={2} max={12} digits={1} suffix="mm" onCommit={(v) => set({ split_mm: v })} />}
+              {/* Two ticks that exclude each other. */}
+              <Check label="3D puff (over foam)" checked={!!p.puff} onChange={(v) => set(v ? { puff: true, merrow: undefined } : { puff: undefined })} hint="Lay craft foam over the fabric before it sews. Twice as dense, no underlay, and the ends are capped so the spare foam tears away. The machine doesn't stop for the foam by itself: give it its own thread color, or add a stop before it." />
+              <Check label="Patch edge (faux merrow)" checked={!!p.merrow && !p.puff} onChange={(v) => set(v ? { merrow: true, puff: undefined } : { merrow: undefined })} hint="Sewn to look like an overlocked patch edge: slanted stitches with a bead along the outside. For a satin 2.5 to 6 mm wide." />
             </>
           )}
           {item.kind === "applique" && (

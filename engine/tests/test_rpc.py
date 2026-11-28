@@ -223,6 +223,8 @@ def _sample_params(tmp: Path) -> dict[str, dict]:
         "layout.export_split": {"layout": lay, "dest": str(tmp / "split.pes"), "hoop": hoop},
         "applique.export_svg": {"layout": lay, "dest": str(tmp / "cut.svg")},
         "layout.optimize_order": {"layout": lay},
+        "layout.center_out": {"layout": lay},
+        "patch.build": {},
         "layout.optimize_jumps": {"layout": lay},
         "layout.branch_plan": {"layout": {**lay, "items": [fill, fill2]}, "ids": ["a", "b"]},
         "presets.list": {},
