@@ -1,24 +1,19 @@
 # Session Handoff (Overwrite Every Session — <=25 Lines)
 
-- **Updated:** 2026-11-28
-- **Current Phase:** Phase 8 (specialty and in-the-hoop) built on `claude/phase-08-specialty-8ca14a`, not audited or pushed; `phase` stays 8. Audit notes and PR text: the planner's session notes (outside git).
-- **Active Routing:** balanced (Sonnet lead; Sonnet workers for Tracks A, B and C, merged C, B, A)
-- **Checks Run:** `check.py --all` PASS at `34ff4a7`, with the engine frozen from that code (smoke ok; 84,238,138 bytes, 84,109,638 before): engine 3880 passed, 2 skipped (3331, 2 before); UI 804 (742); types, kb, build; Rust 2 passed. With the owner's designs: 3925 passed, 1 skipped (copies removed). The first `--all` failed one older speed test (6.04 s of 6) on a busy PC; it takes 2.2 s alone, as on `fad4f26`. No stitch snapshot from before Phase 8 changed.
-- **What Changed:** Lace fill (reuses Phase 7's `lattice.py`, adding only `route_search`) with the wash-away checks and 2 presets; 3D puff; patches; applique sets, partial cover, open edges; hoop positions; stickers; center-out; basting Margin; 3 samples. Fixed: re-saving a file with a stop before a color change sewed a later color wrong (patches, and the older Stop here); a check of the biggest lace took 108 s, now 15 s.
-- **Decisions:** 1 no FCM (P8-B6 in BACKLOG, L-051; P8-B3 built); 2 PE550D 4 x 6.75" hoop built, unverified (L-053); 3 no stop for foam (L-052); 4 three samples; 5 workers on `phase-08/*`. Planner: each position file framed by two needle-up moves; refuse only outside every full field.
-- **Deviations and choices** (each in spec section 12):
-  - Lace is one FillPattern with `parts` and its own line cutter. Limits: 150,000 stitches and lattice lines, 2,000 separate bits.
-  - The lace border check also checks holes (a card per lace, at most five).
-  - Between its two caps, puff runs along its holding run again.
-  - A border is left out only under what really hides it; gaps under 3 mm sew through; cut ends reach 1.5 mm under.
-  - A patch edge outside 2.5 to 6 mm warns instead of being refused.
-  - A stitch goes to the nearest center among the position fields that hold it.
-  - Position corner moves go by a third corner in JEF and DST; VP3 gets none.
-  - Stickers offer "Each hooping" only when Save for machine would split.
-  - The checks don't flag a puff's or patch edge's own short steps, or puff's own layers as too much thread.
-  - Machine files get one stitch between a stop and a stop or color change right after it.
-  - The golden test compares stitch colors; trims right after a stop don't count; a JEF source with stops is compared by pauses.
-- **Unproven until Phase 15:** lace and its checks, puff, the patch edge, applique sets, position offsets and corner moves, stickers, center-out.
-- **Tried in the app** (preview, scratch data): lace checks, puff panel, Make a patch, a 3-heart set, hoop positions and Save window, sticker sheet, center-out, open edges. Not tried: desktop app, saving from the app, paper. Older bug found (BACKLOG): selecting a satin from broken-apart True satin lettering blanks the app.
-- **Blocked On Human:** nothing for Phase 8. Older: P6-A1 and P4-A1 patent checks; tag v1.0.1; AI tracing download check; photo stitch (Phase 9).
-- **Next Action:** Phase 8 audit (phase gate), then publish on the owner's yes.
+- **Updated:** 2026-11-28 (phase audit, second check, Opus 5.5)
+- **Current Phase:** Phase 8 (specialty and in-the-hoop) **audited: PASS** at `6ca4164` (first check at `881eb85`, base `fad4f26`). Built on `claude/phase-08-specialty-8ca14a`, not pushed. `phase` is now 9. The audit details and repro scripts are in the planner's session notes (outside git).
+- **Active Routing:** balanced (Opus auditor; the build was a Sonnet lead with Sonnet workers on Tracks A, B and C)
+- **Checks Run:** first check `check.py --all` PASS at `881eb85` (engine 3880 passed, 2 skipped; UI 804; types, kb, build; Rust 2 passed; with the owner's designs 3925 passed, 1 skipped). Second check plain `check.py` PASS at `6ca4164`: engine 3884 passed, 2 skipped; UI 804; types; kb. No snapshot changed.
+- **Done-when:** all six hold, checked by reading the tests and trying to break them. Lace limits: the slowest render found was 17.9 s and the slowest refusal 8.8 s, inside the 60 s wait. Lace thread stayed within 0.24 mm of a line or edge on 120 random shapes. Position files: small designs aren't split, and every format is read back.
+- **Stop fix and golden test:** the PES bug is real and the fix holds in PES, PEC, JEF, DST, EXP and U01. No sample or owner design sews differently. The golden test's relaxed branch applies only to the new Patch.jef.
+- **Audit findings, fixed in `6ca4164` and confirmed:**
+  - Puff "too much thread": stacked and crossing puff satins warn again (320 / 64 mm²). L and T joints stay quiet up to 2 mm of overlap; an A's apex, a V and an X warn where the legs really overlap.
+  - "Very short stitches" skips only a puff's or patch edge's short step between two long stitches; runs of tiny stitches count again.
+  - The knowledge base now cites F-1803, not F-1810.
+  - The stitch-out log has an open-edge row.
+  - The PR wording was fixed by the hub.
+- **Known limit (planner):** one puff satin that crosses itself gets no "too much thread" card. It is in BACKLOG; not yet in the knowledge base. VP3 losing stops (older) is in BACKLOG too.
+- **Older bug, not blocking:** the True satin lettering crash (`ObjectPanel.tsx:425`, since Phase 3). Its fix, 860b309 on `claude/interesting-euclid-8be998`, is unmerged.
+- **Unproven until Phase 15:** lace, puff, the patch edge, applique sets and open edges, position offsets and the corner moves, stickers, center-out, and the one stitch between a stop and a color change.
+- **Blocked On Human:** publishing Phase 8 (owner's yes). Older: P6-A1 and P4-A1 patent checks; tag v1.0.1; AI tracing download check; photo stitch (Phase 9).
+- **Next Action:** publish Phase 8 on the owner's yes, then Phase 9.
