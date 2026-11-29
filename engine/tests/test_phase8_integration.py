@@ -86,6 +86,33 @@ def test_a_puff_joints_own_layers_are_not_too_much_thread():
     assert "dense" in _codes(patch_under, *letter)
 
 
+@pytest.mark.parametrize("pile", [
+    [((0, 0), (40, 0)), ((0, 0), (40, 0))],
+    [((0, 0), (40, 0))] * 3,
+    [((0, 0), (40, 0)), ((20, -20), (20, 20))],
+], ids=["two on top of each other", "three on top of each other", "two crossing"])
+def test_puff_columns_on_each_other_or_crossing_are_too_much_thread(pile):
+    """Only one puff satin's own layers are exempt: two of them where they cross or lie on each other
+    are a real pile-up over the foam."""
+    columns = [_column(f"c{k}", a, b, puff=True) for k, (a, b) in enumerate(pile)]
+    assert "dense" in _codes(*columns)
+
+
+def test_only_a_puffs_edge_steps_are_left_out_of_the_short_stitch_count():
+    """A short step between two long stitches is how a puff satin or patch edge is sewn; a run of
+    tiny stitches in one still counts."""
+    p = pe.EmbPattern()
+    p.add_thread(pe.EmbThread("#aa0000"))
+    for k in range(40):  # a zigzag 4 mm across, stepping 0.2 mm along each edge
+        for y in (0, 40) if k % 2 == 0 else (40, 0):
+            p.add_stitch_absolute(pe.STITCH, 2 * k, y)
+    p.add_stitch_absolute(pe.JUMP, 200, 0)
+    for k in range(41):  # then forty stitches 0.1 mm long
+        p.add_stitch_absolute(pe.STITCH, 200 + k, 0)
+    checks = quality.check(p, [0] * len(p.stitches), {0: "puff"}, meant_short={0})["checks"]
+    assert [c["message"] for c in checks if c["code"] == "short"] == ["40 very short stitches (under 0.3 mm)"]
+
+
 def test_the_export_preview_runs_the_checks_the_design_calls_for():
     """The last look before saving checks what the checks panel checks: a puff's long stitches lie
     on the foam, and lace for wash-away stabilizer must hold together."""

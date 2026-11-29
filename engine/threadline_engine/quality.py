@@ -23,6 +23,10 @@ from shapely.geometry import LineString, MultiLineString
 
 CELL_MM = 1.0
 DENSE_MM_PER_MM2 = 7.0
+# A square where all but this much thread is one 3D puff satin's holds that satin's own layers (its
+# caps and runs under its top), which the density limit doesn't fit. A second layer is far more than
+# this: one puff satin's top alone is about 5.
+OWN_PUFF_SLACK_MM_PER_MM2 = 0.5
 HITS_PER_MM2 = 20
 SHORT_MM = 0.3
 SHORT_COUNT = 25  # a few short stitches (ties, corners) are normal
@@ -53,21 +57,26 @@ def _segments(pattern: pe.EmbPattern) -> tuple[np.ndarray, np.ndarray]:
     return np.array(segs, dtype=float).reshape(-1, 4), np.array(pts, dtype=float).reshape(-1, 2)
 
 
-def _segments_of(pattern: pe.EmbPattern, item_of: list[int] | None, items: set[int] | None) -> np.ndarray:
-    """Which of the segments _segments() finds, in its order, belong to the items in `items`."""
+def _segment_items(pattern: pe.EmbPattern, item_of: list[int] | None) -> np.ndarray:
+    """The item that sewed each of the segments _segments() finds, in its order (-1: none)."""
     out = []
     started = False
     for i, (_, _, cmd) in enumerate(pattern.stitches):
         c = cmd & pe.COMMAND_MASK
         if c == pe.STITCH:
             if started:
-                out.append(bool(items) and item_of is not None and i < len(item_of) and item_of[i] in items)
+                out.append(item_of[i] if item_of is not None and i < len(item_of) else -1)
             started = True
         elif c == pe.END:
             break
         else:
             started = False
-    return np.array(out, dtype=bool)
+    return np.array(out, dtype=np.int64)
+
+
+def _segments_of(pattern: pe.EmbPattern, item_of: list[int] | None, items: set[int] | None) -> np.ndarray:
+    """Which of the segments _segments() finds, in its order, belong to the items in `items`."""
+    return np.isin(_segment_items(pattern, item_of), list(items or ()))
 
 
 def _grid(segs: np.ndarray, pts: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, float]:
@@ -89,16 +98,44 @@ def _lay(cover: np.ndarray, segs: np.ndarray, x0: float, y0: float) -> None:
     """Adds each stitch's thread length (mm) to the grid squares it runs through."""
     if not len(segs):
         return
+    _, cy, cx, mm = _samples(segs, x0, y0)
+    np.add.at(cover, (cy, cx), mm)
+
+
+def _samples(segs: np.ndarray, x0: float, y0: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Points every quarter square along each stitch: which stitch each is on, its grid row and
+    column, and the thread length (mm) it stands for."""
     lengths = np.hypot(segs[:, 2] - segs[:, 0], segs[:, 3] - segs[:, 1])
-    # Sample each stitch every quarter cell and spread its length over the samples.
     n = np.maximum(1, np.ceil(lengths / (CELL_MM / 4))).astype(int)
     idx = np.repeat(np.arange(len(segs)), n)
     t = (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n) + 0.5) / np.repeat(n, n)
     sx = segs[idx, 0] + (segs[idx, 2] - segs[idx, 0]) * t
     sy = segs[idx, 1] + (segs[idx, 3] - segs[idx, 1]) * t
-    cx = ((sx - x0) / CELL_MM).astype(int)
-    cy = ((sy - y0) / CELL_MM).astype(int)
-    np.add.at(cover, (cy, cx), (lengths / n)[idx])
+    return idx, ((sy - y0) / CELL_MM).astype(int), ((sx - x0) / CELL_MM).astype(int), (lengths / n)[idx]
+
+
+def _most_from_one(segs: np.ndarray, items: np.ndarray, x0: float, y0: float, shape: tuple[int, int]) -> np.ndarray:
+    """For each grid square, the thread (mm per mm²) of whichever one item puts the most there,
+    among these stitches (`items`: the item that sewed each)."""
+    out = np.zeros(shape[0] * shape[1])
+    if len(segs):
+        idx, cy, cx, mm = _samples(segs, x0, y0)
+        _, rank = np.unique(items, return_inverse=True)
+        count = int(rank.max()) + 1
+        pairs, where = np.unique((cy * shape[1] + cx) * count + rank[idx], return_inverse=True)
+        np.maximum.at(out, pairs // count, np.bincount(where, weights=mm))
+    return out.reshape(shape) / (CELL_MM * CELL_MM)
+
+
+def _edge_steps(segs: np.ndarray, lengths: np.ndarray, items: np.ndarray, meant: set[int]) -> np.ndarray:
+    """Which segments are a short step between two long stitches of the same one of the `meant`
+    items: a puff satin's or patch edge's step along its edge, or across a puff's cap, short by
+    design. A short stitch next to another short one isn't."""
+    runs_on = np.all(segs[1:, :2] == segs[:-1, 2:], axis=1) & (items[1:] == items[:-1])  # from the one before
+    long_ = lengths >= SHORT_MM
+    before = np.r_[False, runs_on & long_[:-1]]
+    after = np.r_[runs_on & long_[1:], False]
+    return np.isin(items, list(meant)) & ~long_ & before & after
 
 
 def _drawn_cells(pattern: pe.EmbPattern, item_of: list[int], names: dict[int, str], shape: tuple[int, int],
@@ -208,10 +245,10 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
           heatmap: bool = False, relaxed_long: set[int] | None = None, meant_short: set[int] | None = None,
           meant_dense: set[int] | None = None, areas: dict[int, Any] | None = None) -> dict[str, Any]:
     """`relaxed_long`: items (3D puff satins) whose stitches may be up to 10.5 mm before the
-    long-stitch check speaks. `meant_short`: items (3D puff satins and patch edges) whose very
-    short steps along their edges are how they are sewn, so the short-stitch card leaves them out.
-    `meant_dense`: items (3D puff satins) whose own layers (cutting caps under the satin, two
-    columns meeting) aren't too much thread; where other stitching is there too, they count.
+    long-stitch check speaks. `meant_short`: items (3D puff satins and patch edges) whose short
+    steps between long stitches (along an edge, across a puff's cap) are how they are sewn, so the
+    short-stitch card leaves those out. `meant_dense`: items (3D puff satins) whose own layers
+    aren't too much thread; where two of them, or anything else, pile up, it counts.
     `areas`: the stitched area of shapes given whole (a lace), for the almost-touch check."""
     segs, pts = _segments(pattern)
     checks: list[dict[str, Any]] = []
@@ -228,9 +265,12 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
     mine = _drawn_cells(pattern, item_of, names, cover.shape, x0, y0) if item_of is not None and names is not None else None
     over = cover > DENSE_MM_PER_MM2
     if meant_dense and item_of is not None and len(segs):
-        rest = np.zeros_like(cover)  # everything else's thread
-        _lay(rest, segs[~_segments_of(pattern, item_of, meant_dense)], x0, y0)
-        over &= ~((cover > 0) & (rest == 0))
+        # A square that holds one puff satin's own layers doesn't count. Where two things meet, it
+        # does, and as everywhere only a patch 3 mm across warns: the strip where one column's end
+        # meets another's side is narrower than that; columns crossing or on each other aren't.
+        ids = _segment_items(pattern, item_of)
+        puff = np.isin(ids, list(meant_dense))
+        over &= cover - _most_from_one(segs[puff], ids[puff], x0, y0, cover.shape) > OWN_PUFF_SLACK_MM_PER_MM2
     dense = _open3(over)
     if dense.sum() >= 3:
         area = int(dense.sum() * CELL_MM * CELL_MM)
@@ -267,7 +307,7 @@ def check(pattern: pe.EmbPattern, item_of: list[int] | None = None, names: dict[
         lengths = np.hypot(segs[:, 2] - segs[:, 0], segs[:, 3] - segs[:, 1])
         short = (lengths > 1e-6) & (lengths < SHORT_MM)
         if meant_short:
-            short &= ~_segments_of(pattern, item_of, meant_short)
+            short &= ~_edge_steps(segs, lengths, _segment_items(pattern, item_of), meant_short)
         if short.sum() > SHORT_COUNT:
             k = int(np.argmax(short))
             checks.append(_check(

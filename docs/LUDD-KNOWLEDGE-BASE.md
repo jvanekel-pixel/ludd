@@ -1294,11 +1294,12 @@ stabilizer is two layers of fibrous wash-away, hooped drum-tight (not the clear 
 Too much thread in one place, needle hitting one spot, many very short stitches, long loose stitches
 (> 7 mm), shapes that almost touch; each with why and what to do, and **Show me**. Thick spots inside
 a bought stitch file are a note. Same checks in Save for machine. A 3D puff satin's stitches may be
-up to 10.5 mm before the long-stitch check speaks. The close steps along a puff satin or a patch edge
-(F-2202, F-2203) aren't called very short, and a puff satin's own layers (its cutting caps under the
-satin, two puff columns meeting) aren't "too much thread"; where other stitching is there too, it
-counts as usual. For the almost-touch check a lace counts as its outline. On the wash-away fabric,
-three more checks make sure lace will hold together (F-2201).
+up to 10.5 mm before the long-stitch check speaks. The short steps between a puff satin's or patch
+edge's long stitches (along their edges, and across a puff's caps; F-2202, F-2203) aren't called
+very short. A puff satin's own layers (its caps and runs under its top) aren't "too much thread", nor
+is the narrow strip where one puff column ends against another's side; puff columns that cross or lie
+on each other, and puff over other stitching, still warn. For the almost-touch check a lace counts as
+its outline. On the wash-away fabric, three more checks make sure lace will hold together (F-2201).
 **Fix it** (since 2026-11-25) on "very short stitches", "the needle hits one spot over and over" and
 "thick spots in a placed stitch file" opens **Repair this design** (F-1902) with that repair ticked, for
 the stitch file under the spot (or the only one).
@@ -2017,7 +2018,7 @@ Lace holds together with no fabric under it: sew it on stabilizer that washes aw
   stitching won't hold on its own** (use Triple). A design far too big to check says so.
 - Give it a satin border (`Shift+B`). The **Lace ornament** sample passes every check. Built-in presets
   (`Alt+P`): "Lace, 3 mm grid" and "Lace, 2 mm honeycomb" (F-1319).
-- A lace is open: with **Fewer jumps & trims** (F-1810) no move is hidden under it. **Sort colors**, **Sew
+- A lace is open: with **Fewer jumps & trims** (F-1803) no move is hidden under it. **Sort colors**, **Sew
   in the shortest order** and center-out treat everything inside its outline as overlapping it, so
   shapes there keep their order.
 - Very big lace (over 60,000 stitches) warns that it sews very long; far beyond any hoop (about
@@ -2033,6 +2034,8 @@ no caps. Start and end dots don't apply to an open puff satin (a closed ring sta
   loose; LUDD says so. The panel shows "Underlay: none for puff".
 - **The machine doesn't stop for the foam by itself** (L-052): give puff shapes their own thread color
   (the machine stops at a color change), or add a stop before them (`Ctrl+Shift+P`, F-1806).
+- Let columns end against each other's sides, like the corner of an L. Puff columns that cross or lie
+  on each other put two layers of puff in one place, and **Check before stitching** warns (F-1702).
 - The **Puff letter** sample is an L of two puff satins in their own color.
 - A puff satin far longer than any design is refused.
 

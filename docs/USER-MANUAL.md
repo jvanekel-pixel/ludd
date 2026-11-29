@@ -928,8 +928,8 @@ In a satin's **Advanced stitch settings**, two ticks (ticking one unticks the ot
   sew. It sews twice as dense, with **no underlay**: first a run that holds the foam, then a cap at
   each open end whose needle holes cut it, then the satin, never split. When it's done, tear the
   spare foam away. Keep puff **2.5 to 10 mm** wide. **The machine doesn't stop for the foam:** give
-  the puff its own thread color, or add a stop before it (Ctrl+Shift+P). The **Puff letter** sample
-  shows it.
+  the puff its own thread color, or add a stop before it (Ctrl+Shift+P). Let one column end against
+  another's side, like an L's corner; don't cross or stack them. The **Puff letter** sample shows it.
 - **Patch edge (faux merrow)** makes a satin look like an overlocked patch edge: slanted stitches
   with a raised bead along the outside, 2.5 to 6 mm wide. **Make a patch** sets it up for you (see
   *Applique and patches*).
@@ -1301,7 +1301,9 @@ there's enough on the spool before you start. These are estimates: fabric and te
 The **Check before stitching** list warns before you stitch: too much thread in one place, the
 needle hitting one spot over and over, many very short stitches, long loose stitches (over 7 mm),
 shapes that almost touch. (The close steps of a 3D puff satin or a patch edge, and a puff satin's own
-layers, are how they're made, so they aren't counted.) Each says **why it matters** and **what to do**; **Show me** jumps to
+layers, also where one column ends against another's side, are how they're made, so they aren't
+counted; puff satins that cross or lie on each other still warn.) Each says **why it matters** and
+**what to do**; **Show me** jumps to
 the spot, and **Fix it** (on tiny stitches, needle clumps and thick spots in a stitch file) opens
 **Repair this design** with the right repair ticked. Thick spots inside a stitch file you placed (a
 bought design) are a note, not a warning: they often sew fine. The same checks appear in Save for
