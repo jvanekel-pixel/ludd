@@ -17,6 +17,22 @@ class ProfileError(Exception):
     rpc_code = -32000  # rpc.APP_ERROR
 
 
+MAX_POSITIONS = 8  # fields one hoop can be moved between (real multi-position hoops have 2 to 5)
+MAX_POSITION_TEXT = 40  # characters in a position's id or name
+_POSITION_KEYS = ("id", "name", "x_mm", "y_mm", "width_mm", "height_mm")
+
+# Brother's 4" x 6.75" multi-position hoop. Its positions are taken as 36 mm apart ((172 - 100) / 2),
+# worked out from its size, not read from its sheet (docs/phases/PHASE-08, decision 2).
+_PE550D_MULTI = {
+    "id": "4x6.75-multi", "name": '4" × 6.75" multi-position (10 × 17.2 cm)', "width_mm": 100, "height_mm": 172,
+    "positions": [
+        {"id": "a", "name": "Top", "x_mm": 0, "y_mm": -36, "width_mm": 100, "height_mm": 100},
+        {"id": "b", "name": "Middle", "x_mm": 0, "y_mm": 0, "width_mm": 100, "height_mm": 100},
+        {"id": "c", "name": "Bottom", "x_mm": 0, "y_mm": 36, "width_mm": 100, "height_mm": 100},
+    ],
+}
+
+
 # "cuts": where the machine cuts thread on its own.
 #   "trim"         - honors trim commands in the file
 #   "color_change" - only at color changes/stops (cut-stops can emulate trims)
@@ -28,7 +44,7 @@ BUILTIN_MACHINES: list[dict[str, Any]] = [
         "brand": "Brother",
         "formats": ["pes"],
         "needles": 1,
-        "hoops": [{"id": "4x4", "name": '4" × 4" (10 × 10 cm)', "width_mm": 100, "height_mm": 100}],
+        "hoops": [{"id": "4x4", "name": '4" × 4" (10 × 10 cm)', "width_mm": 100, "height_mm": 100}, _PE550D_MULTI],
         "cuts": "color_change",
         "max_stitch_mm": None,
         "max_stitches": None,
@@ -36,7 +52,8 @@ BUILTIN_MACHINES: list[dict[str, Any]] = [
         "speed_spm": 650,
         "notes": (
             "Cuts automatically only at the end of each color (Operation Manual 888-M36, p. 26); "
-            "it has no jump stitch trim setting. Use cut-stops to cut jump threads."
+            "it has no jump stitch trim setting. Use cut-stops to cut jump threads. "
+            f"The {_PE550D_MULTI['name']} hoop's positions: check against your hoop's sheet; unverified until stitched."
         ),
     },
     {
@@ -63,8 +80,56 @@ BUILTIN_MACHINES: list[dict[str, Any]] = [
 REQUIRED = {"id", "name", "formats", "hoops", "cuts"}
 
 
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
 def _positive(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+    return _number(v) and v > 0
+
+
+def _text(v: Any) -> bool:
+    return isinstance(v, str) and bool(v.strip()) and len(v) <= MAX_POSITION_TEXT
+
+
+def check_positions(hoop: dict[str, Any], source: str | None = None) -> list[dict[str, Any]]:
+    """A hoop's positions (the fields the machine moves it between), with `rotate` filled in, or
+    ProfileError in plain words. Also used for the hoop the app sends to split a design."""
+    where = f"{source + ': ' if source else ''}hoop {hoop.get('id')}"
+    positions = hoop.get("positions")
+    if not isinstance(positions, list):
+        raise ProfileError(f"{where}: positions must be a list")
+    if len(positions) > MAX_POSITIONS:
+        raise ProfileError(f"{where}: at most {MAX_POSITIONS} positions")
+    if len(positions) < 2:
+        raise ProfileError(f"{where}: a hoop with positions needs two or more positions")
+    if not all(_positive(hoop.get(k)) for k in ("width_mm", "height_mm")):
+        raise ProfileError(f"{where}: width_mm and height_mm must be numbers above 0")
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for k, p in enumerate(positions, 1):
+        if not isinstance(p, dict) or not set(_POSITION_KEYS) <= p.keys():
+            raise ProfileError(f"{where}: position {k} needs {', '.join(_POSITION_KEYS[:-1])} and {_POSITION_KEYS[-1]}")
+        for key in ("id", "name"):
+            if not _text(p[key]):
+                raise ProfileError(f"{where}: position {k}: {key} must be 1 to {MAX_POSITION_TEXT} characters of text")
+        for key in ("x_mm", "y_mm"):
+            if not _number(p[key]):
+                raise ProfileError(f"{where}: position {k}: {key} must be a number")
+        if not all(_positive(p[key]) for key in ("width_mm", "height_mm")):
+            raise ProfileError(f"{where}: position {k}: width_mm and height_mm must be numbers above 0")
+        rotate = p.get("rotate", 0)
+        if not _number(rotate) or rotate not in (0, 180):
+            raise ProfileError(f"{where}: position {k}: rotate must be 0 or 180")
+        if p["id"] in seen:
+            raise ProfileError(f"{where}: two positions have the id {p['id']}")
+        seen.add(p["id"])
+        for center, size, whole in (("x_mm", "width_mm", "width_mm"), ("y_mm", "height_mm", "height_mm")):
+            if abs(p[center]) + p[size] / 2 > hoop[whole] / 2 + 1e-6:
+                raise ProfileError(f"{where}: position {k} ({p['name']}) reaches outside the hoop "
+                                   f"({hoop['width_mm']:g} × {hoop['height_mm']:g} mm)")
+        out.append({**p, "rotate": int(rotate)})
+    return out
 
 
 def _validate(p: dict[str, Any], source: str) -> dict[str, Any]:
@@ -86,6 +151,7 @@ def _validate(p: dict[str, Any], source: str) -> dict[str, Any]:
     for h in p["hoops"]:
         if not all(_positive(h[k]) for k in ("width_mm", "height_mm")):
             raise ProfileError(f"{source}: hoop {h['id']}: width_mm and height_mm must be numbers above 0")
+    positions = [check_positions(h, source) if "positions" in h else None for h in p["hoops"]]
     for k in ("max_stitch_mm", "max_stitches", "max_colors", "speed_spm"):
         if p.get(k) is not None and not _positive(p[k]):
             raise ProfileError(f"{source}: {k} must be a number above 0, or null for no limit")
@@ -98,7 +164,8 @@ def _validate(p: dict[str, Any], source: str) -> dict[str, Any]:
         "speed_spm": None,
         "notes": "",
         **p,
-        "hoops": [{"name": h["id"], **h} for h in p["hoops"]],
+        "hoops": [{"name": h["id"], **h, **({"positions": found} if found else {})}
+                  for h, found in zip(p["hoops"], positions)],
     }
 
 

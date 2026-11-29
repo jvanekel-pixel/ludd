@@ -124,3 +124,9 @@ Durable log so future sessions do not re-litigate these. Newest decisions go bel
 - Why: the owner answered yes to the two new-library questions and confirmed the Phase 7 spec's recommended answers to the rest.
 - Alternatives rejected: a hand-written SVG-only reader and no DXF; no PDF library; no built-in presets.
 - Revisit if: one of the libraries stops shipping wheels for a platform LUDD builds for, or the Phase 15 stitch-outs show a branch's hidden travel shows through.
+
+### D-023: Phase 8 decisions: specialty and in-the-hoop (2026-11-27, planner changes 2026-11-28)
+- Decision: no FCM cut files (ScanNCut's CanvasWorkspace imports the SVG cut file); Brother's 4" × 6.75" multi-position hoop is built into the PE550D profile, marked unverified until stitched; no automatic stop for laying puff foam; three new samples (Lace ornament, Puff letter, Patch). Planner changes during the build: each position's file starts with needle-up moves to opposite corners of the smallest box centered on its field, so the machine's own centering puts each part in place; with positions, stitching is refused only outside every position's full field.
+- Why: the owner answered "yes, your picks" to the Phase 8 spec's recommendations. The writer moves every PES to start at its corner and centers every JEF (as the PE550D needs), which would have lost each part's place; the spec's 1 mm margin would have refused a design as wide as the field.
+- Alternatives rejected: spending time on the FCM format; shipping no built-in multi-position hoop; stopping automatically before puff; leaving position files to the machine's own centering; refusing designs wider than 98 mm.
+- Revisit if: the Phase 15 stitch-out shows the PE550D ignores needle-up moves when it measures a design (then look at Brother's own multi-section PES), or the hoop's own sheet gives other position offsets.

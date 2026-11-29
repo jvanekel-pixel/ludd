@@ -17,7 +17,7 @@ import {
 import { isObject, type PathNode } from "./types";
 import { nodeBounds } from "./paths";
 import { turnsRows } from "./fillPatterns";
-import { addCopies } from "./branches";
+import { addCopies, appendToOrder } from "./branches";
 import { newId } from "./ids";
 
 export const IDENTITY: Transform = { x: 0, y: 0, rotate: 0, scale_x: 1, scale_y: 1, flip_x: false, flip_y: false };
@@ -47,10 +47,11 @@ export function newDoc(path?: string): Doc {
   return { layout: newLayout(path), images: [] };
 }
 
-/** Add a drawn object at the end of the sewing order. */
+/** Add a drawn object at the end of the sewing order (before any shapes that sew last, such as a
+ *  patch's edge). */
 export function addObject(layout: Layout, obj: Omit<ObjectItem, "id" | "transform" | "threads" | "ops">): { layout: Layout; id: string } {
   const item = { ...obj, id: newId(), transform: { ...IDENTITY }, threads: [], ops: [] } as ObjectItem;
-  return { layout: { ...layout, items: [...layout.items, item] }, id: item.id };
+  return { layout: { ...layout, items: appendToOrder(layout.items, [item]) }, id: item.id };
 }
 
 export function updateObject(layout: Layout, id: string, fn: (it: ObjectItem) => ObjectItem): Layout {
@@ -106,7 +107,7 @@ export function scaleImageByMeasure(img: RefImage, measuredMm: number, realMm: n
 
 export function addItem(layout: Layout, path: string): Layout {
   const n = layout.items.length;
-  return { ...layout, items: [...layout.items, newItem(path, { x: ADD_OFFSET_MM * n, y: ADD_OFFSET_MM * n })] };
+  return { ...layout, items: appendToOrder(layout.items, [newItem(path, { x: ADD_OFFSET_MM * n, y: ADD_OFFSET_MM * n })]) };
 }
 
 /** Move an item so its middle (`center`, mm, as the engine reports it) lands on `at` (the hoop's

@@ -65,3 +65,12 @@ def shape_eyelet(hole_mm: float = 4, ring_mm: float = 1.6, at: list | None = Non
     from ..digitize.smallobjects import eyelet
 
     return eyelet(hole_mm, ring_mm, at)
+
+
+@dispatcher.method("patch.build")
+def patch_build(shape: str = "circle", width_mm: float = 60, height_mm: float = 60, border_mm: float = 3.5,
+                base: str = "fabric", outline: list | None = None) -> dict:
+    """A patch as ordinary shapes, in sewing order: {objects, warnings}."""
+    from ..digitize.patch import build
+
+    return build(shape, width_mm, height_mm, border_mm, base, outline)

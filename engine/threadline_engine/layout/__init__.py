@@ -26,8 +26,9 @@ The package (it was one module, layout.py, until Phase 3):
   extras   basting, knockdown, applique SVG
   passes   render hooks: item ops and passes (empty until a feature registers one)
   render   render, render_summary, check
-  order    optimize_order
+  order    optimize_order, center_out_order
   export   export, preview_export, split
+  appliques  applique sets and partial cover
 
 Every name the old module had is re-exported here: the same objects, so `layout._text_cache` is
 the dict `text` uses. A test that replaces a module global patches the module that reads it
@@ -37,7 +38,7 @@ the dict `text` uses. A test that replaces a module global patches the module th
 from __future__ import annotations
 
 # The submodules, imported by name so PyInstaller sees each one.
-from . import model, files, objects, text, joins, extras, passes, order  # noqa: F401  (render, export below)
+from . import model, files, objects, text, joins, extras, passes, appliques, order  # noqa: F401  (render, export below)
 from . import render as _render_module, export as _export_module  # noqa: F401
 
 from shapely.geometry import LineString, MultiLineString  # noqa: F401  (old module names)
@@ -51,7 +52,7 @@ from .objects import (DEFAULT_THREAD, OBJECT_KINDS, OBJECT_LABEL, _OBJECT_CACHE_
 from .text import _letter_ring, _text_block, _text_cache, text_letters, text_to_shapes  # noqa: F401
 from .joins import (COVER_CLOSE_MM, _blocks_overlap, _cover, _cover_cache, _footprint, _footprint_cache,  # noqa: F401
                     _join, _join_objects, _join_same_thread_objects, _merge_same, _sort_by_thread)
-from .order import optimize_order  # noqa: F401
+from .order import center_out_order, optimize_order  # noqa: F401
 from .extras import (BASTING_MIN_MM, BASTING_STITCH_MM, BASTING_THREAD, KNOCKDOWN_SPACING_MM,  # noqa: F401
                      KNOCKDOWN_THREAD, _basting, _knockdown, _stitched_area, _xml, applique_svg, export_applique_svg)
 # Last: these names are also submodules (render.py, export.py); the package's `render` and

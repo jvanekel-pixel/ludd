@@ -66,6 +66,7 @@ export function ToolRail() {
             { id: "shape.heart", label: "♡  Heart" },
             { id: "object.buttonhole", label: "▯  Buttonhole…" },
             { id: "object.eyelet", label: "◎  Eyelet…" },
+            { id: "tool.patch", label: "◉  Make a patch…" },
             "separator",
             { id: "text.monogram", label: "Monogram" },
             "separator",

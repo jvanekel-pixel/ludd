@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "engine"))
 
 from threadline_engine import layout, project  # noqa: E402
+from threadline_engine.digitize.patch import build as build_patch  # noqa: E402
 
 OUT = ROOT / "samples"
 IDENTITY = {"x": 0, "y": 0, "rotate": 0, "scale_x": 1, "scale_y": 1, "flip_x": False, "flip_y": False}
@@ -27,6 +28,7 @@ NAVY = {"color": "#1f3a93", "name": "Navy", "catalog": "", "brand": ""}
 GOLD = {"color": "#c9a227", "name": "Gold", "catalog": "", "brand": ""}
 PINK = {"color": "#e86a92", "name": "Rose pink", "catalog": "", "brand": ""}
 WHITE = {"color": "#f4f1ea", "name": "White", "catalog": "", "brand": ""}
+IVORY = {"color": "#efe9d8", "name": "Ivory", "catalog": "", "brand": ""}
 
 _n = 0
 
@@ -146,12 +148,49 @@ def banner() -> dict:
     ])
 
 
+def lace_ornament() -> dict:
+    """A freestanding lace ornament for two layers of wash-away stabilizer: a honeycomb circle, a
+    satin border round it and a small hanging ring that overlaps the border."""
+    circle = ellipse(0, 2, 30, 30, 16)
+    return doc("Lace ornament", [
+        # (No underlay set: Auto, as the app's panel shows it.)
+        obj("fill", {"outline": circle}, IVORY, "Lace", pattern="lace", lace_lattice="honeycomb", lace_mm=3,
+            stitch_mm=2.5),
+        obj("satin", {"nodes": circle, "width_mm": 3, "closed": True}, IVORY, "Border", spacing_mm=0.4),
+        obj("satin", {"nodes": ellipse(0, -31, 4, 4, 8), "width_mm": 2.5, "closed": True}, IVORY, "Hanging ring",
+            spacing_mm=0.4),
+    ], fabric="fsl")
+
+
+def puff_letter() -> dict:
+    """An L of two puff satins that meet without overlapping: lay craft foam over the fabric when
+    the machine reaches them."""
+    return doc("Puff letter", [
+        obj("satin", {"nodes": [[-12, -22, "c"], [-12, 14, "c"]], "width_mm": 8}, RED, "Puff upright", puff=True),
+        obj("satin", {"nodes": [[-16, 18, "c"], [14, 18, "c"]], "width_mm": 8}, RED, "Puff foot", puff=True),
+    ])
+
+
+def patch() -> dict:
+    """A 60 mm round fabric patch built as Make a patch builds it, with a star drawn on it: the star
+    sews after the base and before the edge."""
+    base, edge = (
+        {**o, "id": _id(), "thread": NAVY, "group": "patch", "transform": dict(IDENTITY), "threads": [], "ops": []}
+        for o in build_patch("circle", 60, 60, 3.5, "fabric")["objects"]
+    )
+    star_on_it = obj("fill", {"outline": star(0, 0, 18, 7.5)}, GOLD, "Star", angle_deg=90)
+    return doc("Patch", [base, star_on_it, edge])
+
+
 SAMPLES = {
     "Star badge": (star_badge, True),
     "Flower": (flower, True),
     "Applique heart": (applique_heart, False),
     "Wreath": (wreath, True),
     "Banner (two hoopings)": (banner, False),
+    "Lace ornament": (lace_ornament, True),
+    "Puff letter": (puff_letter, True),
+    "Patch": (patch, True),
 }
 
 

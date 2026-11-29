@@ -60,7 +60,7 @@ describe("stitch presets with the real engine", () => {
       const doc = { ...d, layout: { ...d.layout, items: [source, other] as LayoutItem[] } };
       useStore.setState({ engine: engine as never, history: { past: [], present: doc, future: [] }, savedDoc: doc, selectedId: "b", extraIds: [], pen: null, tool: "select", notice: null });
       await loadPresets();
-      expect(usePresets.getState().list!.map((p) => p.name)).toEqual(["Light sketch fill", "Bold outline", "Redwork line", "Narrow satin border", "Felt applique"]);
+      expect(usePresets.getState().list!.map((p) => p.name)).toEqual(["Light sketch fill", "Bold outline", "Redwork line", "Narrow satin border", "Felt applique", "Lace, 3 mm grid", "Lace, 2 mm honeycomb"]);
 
       const id = await savePreset(source, "Wide edge");
       const saved = usePresets.getState().list!.find((p) => p.id === id)!;

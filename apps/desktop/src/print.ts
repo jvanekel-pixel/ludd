@@ -1,5 +1,5 @@
 /** Print a 1:1 template (with centre lines for hooping) and a thread list for the open design,
- *  or a placement sheet. */
+ *  a placement sheet, or positioning stickers. */
 
 import { diagramSvg, formatMeasure, PLACEMENT_NOTE, type Placement } from "./design/placements";
 import { Kind, type Design, type Hoop } from "./design/types";
@@ -190,6 +190,150 @@ export function placementSheetHtml(p: Placement, d: Design | null, hoop: Hoop | 
 export function printPlacement(p: Placement) {
   const s = useStore.getState();
   printPage(placementSheetHtml(p, s.design, s.showHoop ? selectHoop(s) : null, selectMachine(s)?.name ?? null));
+}
+
+// ---------------------------------------------------------------- positioning stickers
+
+export const STICKER_SIZES = [15, 20, 25] as const;
+export type StickerSize = (typeof STICKER_SIZES)[number];
+/** One sheet at the biggest size: 6 across, 8 down. */
+export const MAX_STICKERS = 48;
+const SHEET_WIDTH_MM = 180; // across A4 and Letter paper, inside the margins
+const STICKER_GAP_MM = 4;
+
+function checkStickerCount(n: number) {
+  if (n > MAX_STICKERS) throw new Error(`LUDD prints up to ${MAX_STICKERS} stickers at a time (this needs ${n}).`);
+}
+
+/** A sheet of stickers to cut out: circles `sizeMm` across, each with a cross at its middle, an
+ *  arrow pointing up and its label (its number). Real size. */
+export function stickersSvg(labels: string[], sizeMm: StickerSize): string {
+  checkStickerCount(labels.length);
+  if (!STICKER_SIZES.includes(sizeMm)) throw new Error("Stickers are 15, 20 or 25 mm across.");
+  const step = sizeMm + STICKER_GAP_MM;
+  const cols = Math.max(1, Math.min(labels.length, Math.floor((SHEET_WIDTH_MM + STICKER_GAP_MM) / step)));
+  const rows = Math.max(1, Math.ceil(labels.length / cols));
+  const w = cols * step - STICKER_GAP_MM;
+  const h = rows * step - STICKER_GAP_MM;
+  const r = sizeMm / 2;
+  const stickers = labels
+    .map((label, k) => {
+      const cx = (k % cols) * step + r;
+      const cy = Math.floor(k / cols) * step + r;
+      return (
+        `<g><circle class="sticker" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#000" stroke-width=".2"/>` +
+        `<path class="cross" d="M${cx - r} ${cy}H${cx + r}M${cx} ${cy - r}V${cy + r}" fill="none" stroke="#d33" stroke-width=".25"/>` +
+        `<path class="up" d="M${cx} ${cy - r + 0.6}l${r * 0.2} ${r * 0.34}h${-r * 0.4}z" fill="#000"/>` +
+        `<text class="num" x="${cx + r * 0.45}" y="${cy + r * 0.6}" font-size="${r * 0.42}" font-family="sans-serif" text-anchor="middle">${esc(label)}</text></g>`
+      );
+    })
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${stickers}</svg>`;
+}
+
+/** A hooping as layout.split_plan gives it: where the machine centers its file (design mm); for
+ *  a hoop's position, its name and field too. */
+export type Hooping = { center_mm?: number[]; window_mm?: number[]; name?: string };
+export type PositioningPlan = { positions?: boolean; sections: Hooping[] };
+export type StickerOptions = { sizeMm: StickerSize; machineName?: string | null };
+
+/** The middle of what the machine centers: every record of the design, moves too. */
+function designMiddle(d: Design): [number, number] {
+  const mid = (v: number[], lo: number, hi: number) => (v.length ? (v.reduce((a, b) => Math.min(a, b)) + v.reduce((a, b) => Math.max(a, b))) / 2 : (lo + hi) / 2);
+  const [x0, y0, x1, y1] = d.info.bounds_mm;
+  return [mid(d.records.x, x0, x1), mid(d.records.y, y0, y1)];
+}
+
+const centerOf = (h: Hooping): [number, number] =>
+  h.center_mm ? [h.center_mm[0], h.center_mm[1]] : [(h.window_mm![0] + h.window_mm![2]) / 2, (h.window_mm![1] + h.window_mm![3]) / 2];
+
+/** "64.0 mm right": a distance along one axis, to 0.1 mm. */
+function along(v: number, plus: string, minus: string): string {
+  const r = Math.round(v * 10) / 10;
+  return `${Math.abs(r).toFixed(1)} mm ${r < 0 ? minus : plus}`;
+}
+
+/** The design at real size with where each hooping's middle goes: a circle the sticker's size,
+ *  numbered (a hoop's positions with their fields too). */
+function positioningSvg(d: Design, hoopings: Hooping[], positions: boolean, sizeMm: StickerSize): string {
+  const centers = hoopings.map(centerOf);
+  const r = sizeMm / 2;
+  const fields = positions ? hoopings.flatMap((h) => (h.window_mm ? [h.window_mm] : [])) : [];
+  const [x0, y0, x1, y1] = d.info.bounds_mm;
+  const left = Math.min(x0, ...centers.map((c) => c[0] - r), ...fields.map((f) => f[0])) - MARGIN_MM;
+  const top = Math.min(y0, ...centers.map((c) => c[1] - r), ...fields.map((f) => f[1])) - MARGIN_MM;
+  const right = Math.max(x1, ...centers.map((c) => c[0] + r), ...fields.map((f) => f[2])) + MARGIN_MM;
+  const bottom = Math.max(y1, ...centers.map((c) => c[1] + r), ...fields.map((f) => f[3])) + MARGIN_MM;
+  const paths = stitchPaths(d)
+    .map((p) => `<path d="${p.d}" stroke="${p.color}" fill="none" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round"/>`)
+    .join("");
+  const boxes = fields
+    .map((f) => `<rect class="field" x="${f[0]}" y="${f[1]}" width="${f[2] - f[0]}" height="${f[3] - f[1]}" fill="none" stroke="#888" stroke-width=".3" stroke-dasharray="2 1.5"/>`)
+    .join("");
+  const marks = centers
+    .map(
+      ([x, y], k) =>
+        `<circle class="hooping-mark" cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#d33" stroke-width=".25" stroke-dasharray="1.5 1"/>` +
+        `<path d="M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}" fill="none" stroke="#d33" stroke-width=".25"/>` +
+        `<text x="${x + r * 0.45}" y="${y - r * 0.4}" font-size="4" font-family="sans-serif" fill="#d33">${k + 1}</text>`,
+    )
+    .join("");
+  const w = right - left;
+  const h = bottom - top;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="${left} ${top} ${w} ${h}">${boxes}${paths}${marks}</svg>`;
+}
+
+/** The positioning sheets: the design at real size with every hooping's middle marked and
+ *  numbered (`plan` null: the design as one hooping), each one's distance from the first, the
+ *  stickers, and the bars to check the print size. */
+export function positioningHtml(d: Design, hoop: Hoop | null, plan: PositioningPlan | null, opts: StickerOptions): string {
+  const hoopings: Hooping[] = plan ? plan.sections : [{ center_mm: designMiddle(d) }];
+  checkStickerCount(hoopings.length);
+  const positions = !!plan?.positions;
+  const [fx, fy] = centerOf(hoopings[0]);
+  const where = hoopings.map((h, k) => {
+    const [x, y] = centerOf(h);
+    const distance = k ? `Hooping ${k + 1}: ${along(x - fx, "right", "left")}, ${along(y - fy, "down", "up")}` : "Hooping 1: measure the others from the middle of its circle";
+    return `<li>${distance}${positions && h.name ? ` (attach the hoop at ${esc(h.name)})` : ""}</li>`;
+  });
+  const how = positions
+    ? "This hoop is moved between positions without re-hooping, so hoop the fabric once: when the hoop is at a position, the needle should sit on that number's cross. Take each sticker off before its part sews."
+    : hoopings.length > 1
+      ? "For each hooping, stick its sticker where its numbered circle is, hoop so the needle sits on its cross, and take the sticker off before you sew. Where a file sews pink alignment crosses, line them up as usual."
+      : "Stick the sticker where the circle is on your fabric, hoop so the needle sits on its cross with the design centered, and take the sticker off before you sew.";
+  const meta = [hoop ? `${esc(hoop.name)} hoop` : "", opts.machineName ? esc(opts.machineName) : "", `stickers ${opts.sizeMm} mm across`].filter(Boolean).join(" · ");
+  const bars = `<p class="note">Print at 100% (“Actual size”). Check the bars below measure correctly:</p>${checkBars()}`;
+  const labels = hoopings.map((_, k) => String(k + 1));
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.name)} positioning</title><style>
+    @page { margin: 12mm; }
+    body { font: 11pt system-ui, sans-serif; color: #111; margin: 0; }
+    h1 { font-size: 15pt; margin: 0 0 2mm; }
+    .meta { color: #555; margin: 0 0 4mm; }
+    .note { font-size: 9pt; color: #555; margin: 3mm 0; }
+    ul { margin: 3mm 0; padding-left: 5mm; }
+    .sheet { page-break-before: always; }
+    svg { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  </style></head><body>
+  <section>
+    <h1>${esc(d.name)} — where ${hoopings.length > 1 ? "each hooping" : "it"} goes</h1>
+    <p class="meta">${meta}</p>
+    ${positioningSvg(d, hoopings, positions, opts.sizeMm)}
+    <ul>${where.join("")}</ul>
+    <p>${how}</p>
+    ${bars}
+  </section>
+  <section class="sheet">
+    <h1>Stickers</h1>
+    ${stickersSvg(labels, opts.sizeMm)}
+    <p class="note">Cut out each circle. The arrow points up: toward the top of the design.</p>
+    ${bars}
+  </section>
+  </body></html>`;
+}
+
+/** Print positioning sheets and stickers (positioningHtml). */
+export function printPositioning(d: Design, hoop: Hoop | null, plan: PositioningPlan | null, opts: StickerOptions) {
+  printPage(positioningHtml(d, hoop, plan, opts));
 }
 
 /** Open the system print dialog for a page of HTML. */

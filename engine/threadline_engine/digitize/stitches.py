@@ -400,6 +400,8 @@ class SatinParams:
     split_mm: float = 0.0  # split stitches longer than this into shorter, staggered ones (0: off)
     hand_pct: float = 0.0  # the hand-sewn look, 0 to 100
     push_comp_mm: float | None = None  # "End trim", not built (rows/push.py)
+    puff: bool = False  # 3D puff over craft foam (digitize/puff.py)
+    merrow: bool = False  # a patch's faux-merrow edge (digitize/merrow.py); puff wins over it
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> "SatinParams":
@@ -419,6 +421,8 @@ class SatinParams:
             split_mm=_finite(d, "split_mm", 0.0),
             hand_pct=_hand_pct(d),
             push_comp_mm=_push_comp(d),
+            puff=bool(d.get("puff", False)),
+            merrow=bool(d.get("merrow", False)),
         )
         if p.split_mm and not 2 <= p.split_mm <= 12:
             raise DigitizeError("Split satin stitches longer than 2 to 12 mm")
@@ -465,16 +469,19 @@ def _rail_sections(rail: Sequence, rungs: int) -> list[tuple[list[Point], list[f
     return out
 
 
-def satin_pairs(rail_a: Sequence, rail_b: Sequence, spacing: float) -> list[tuple[Point, Point]]:
+def satin_pairs(rail_a: Sequence, rail_b: Sequence, spacing: float, steady: bool = False) -> list[tuple[Point, Point]]:
     """Matching points on both rails. Each pair of nodes (a[k], b[k]) is a rung; between rungs
-    both rails are walked at the same fraction of their length, so stitches never cross."""
+    both rails are walked at the same fraction of their length, so stitches never cross.
+    `steady`: each rung's count comes from its length ratio rounded to six decimals, so a last
+    digit can't change it (puff and the patch edge; other satins keep their old counts)."""
     if len(rail_a) != len(rail_b) or len(rail_a) < 2:
         raise DigitizeError("A satin column needs the same number of points on each side, at least two")
     pairs: list[tuple[Point, Point]] = []
     for (pa, ca), (pb, cb) in zip(_rail_sections(rail_a, len(rail_a)), _rail_sections(rail_b, len(rail_b))):
         la, lb = ca[-1], cb[-1]
         mid_len = (la + lb) / 2
-        n = max(1, math.ceil(mid_len / spacing))
+        ratio = mid_len / spacing
+        n = max(1, math.ceil(round(ratio, 6) if steady else ratio))
         start = 1 if pairs else 0
         for i in range(start, n + 1):
             t = i / n
@@ -653,9 +660,29 @@ def satin_with_ends(pairs: list[tuple[Point, Point]], params: SatinParams, start
     return out, warnings
 
 
+def top_spacing(params: SatinParams) -> float:
+    """How far apart a satin's pairs are laid: puff and the patch edge sew at their own spacing."""
+    if params.puff:
+        from . import puff
+
+        return puff.spacing(params)
+    if params.merrow:
+        from . import merrow
+
+        return merrow.spacing(params)
+    return params.spacing_mm
+
+
 def satin(rail_a: Sequence, rail_b: Sequence, params: SatinParams, start: Point | None = None,
           end: Point | None = None) -> tuple[list[Rec], list[str]]:
-    pairs = satin_pairs(rail_a, rail_b, params.spacing_mm)
+    if params.puff and len(rail_a) >= 2 and len(rail_b) >= 2:  # refused before it is laid out
+        from . import puff
+
+        middle_mm = (cumulative(flatten(rail_a)[0])[-1] + cumulative(flatten(rail_b)[0])[-1]) / 2
+        puff.check_size(middle_mm, len(rail_a), params)
+    pairs = satin_pairs(rail_a, rail_b, top_spacing(params), steady=params.puff or params.merrow)
+    if params.puff or params.merrow:
+        start = end = None  # puff and the patch edge sew end to end: no start or end dots
     recs, warnings = satin_with_ends(pairs, params, start, end)
     crossed = _crossing_rungs(pairs)
     if crossed >= 3 and crossed > 0.1 * len(pairs):
@@ -666,7 +693,14 @@ def satin(rail_a: Sequence, rail_b: Sequence, params: SatinParams, start: Point 
 
 def satin_ribbon(nodes: Sequence, width_mm: float, params: SatinParams, closed: bool = False,
                  start: Point | None = None, end: Point | None = None) -> tuple[list[Rec], list[str]]:
-    pairs, corners = _ribbon(nodes, width_mm, params.spacing_mm, closed)
+    if params.puff and len(nodes) >= 2:  # refused before it is laid out
+        from . import puff
+
+        line = flatten(nodes, closed)[0]
+        puff.check_size(cumulative([*line, line[0]] if closed else line)[-1], len(nodes), params)
+    pairs, corners = _ribbon(nodes, width_mm, top_spacing(params), closed)
+    if not closed and (params.puff or params.merrow):
+        start = end = None  # they sew end to end (a closed ring still starts at its green dot)
     if closed and start is not None and len(pairs) > 2:
         # A satin border starts (and ends) at the stitch nearest the chosen point.
         n = len(pairs) - 1  # the last pair closes the loop on the first
@@ -700,6 +734,14 @@ def _split_across(p: Point, q: Point, max_mm: float, i: int) -> list[Point]:
 def satin_from_pairs(pairs: list[tuple[Point, Point]], params: SatinParams) -> tuple[list[Rec], list[str]]:
     """Underlay and top stitching for a satin, given matching points on its two edges. The
     hand-sewn look (rows/hand.py) moves the top stitching's rungs, not the underlay's."""
+    if params.puff:
+        from . import puff
+
+        return puff.satin(pairs, params)
+    if params.merrow:
+        from . import merrow
+
+        return merrow.satin(pairs, params)
     widths = [dist(a, b) for a, b in pairs]
     warnings = []
     if params.auto_widen and min(widths) < SATIN_WIDEN_TO_MM:
@@ -804,6 +846,7 @@ class FillParams:
     motif: str = "wave"  # motif fill: which motif
     motif_unit: list | None = None  # motif fill: a motif of your own, carried with the shape
     blackwork_lattice: str = "diamonds"  # blackwork fill: diamonds | grid | honeycomb | crossed
+    lace_lattice: str = "grid"  # lace fill: grid | diamonds | honeycomb
     carve: tuple = ()  # not a setting: the shape's carved lines (geometry.carve) as polylines, mm
     extra: dict[str, float] = field(default_factory=dict)  # a registered pattern's own settings (fills.Param)
 
@@ -863,6 +906,7 @@ class FillParams:
             motif=str(d.get("motif") or "wave"),
             motif_unit=lines.carried_unit(d.get("motif_unit")) if pattern == "motif" else None,
             blackwork_lattice=_choice(d, "blackwork_lattice", LATTICES, "blackwork lattice"),
+            lace_lattice=_choice(d, "lace_lattice", ("grid", "diamonds", "honeycomb"), "lace lattice"),
         )
         if not 0 <= p.pull_comp_mm <= 2:
             raise DigitizeError("Pull compensation must be between 0 and 2 mm")

@@ -90,6 +90,16 @@ The user is testing on the machine once the software is about 95% done (decided 
 | Phase 7 | **Buttonhole and eyelet** | A 16 mm bar buttonhole and a rounded one on two layers of cotton; a 4 mm eyelet | Cut the slit: sides don't fray and the button passes; the eyelet holds once punched |
 | Phase 7 | **Branch** | Three touching leaves in one green; two red shapes joined under a later blue patch; two shapes with a gap; three satins in an S, end to end; two later patches whose edges meet, over a join | One start and one end; nothing to snip where shapes touch, meet end to end or are covered (the two meeting patches too); the hidden run doesn't show through; where shapes only touch, the hand-over (up to about 1 mm) doesn't show; the gap is cut once |
 | Phase 7 | **Imported artwork** | A simple SVG logo (fills and 2 mm strokes) imported 80 mm wide | Measures 80 mm; strokes sew as satins of the drawn width; fills meet their borders |
+| Phase 8 | **Freestanding lace** | The Lace ornament sample on two layers of fibrous wash-away; rinse it out | Stays in one piece; the lattice is even; the border doesn't part from the lace |
+| Phase 8 | **3D puff** | A 6 mm puff bar and the Puff letter sample over 3 mm craft foam | The foam is fully covered; the caps cut the ends clean; the spare foam tears away; the puff isn't flattened |
+| Phase 8 | **Patch, fabric base** | The Patch sample on twill, with the piece cut beforehand from its SVG cut file | The edge covers the fabric all round and looks overlocked; the bead sits on the outside; no gap where the edge closes. After the tack-down it pauses (trim), sews one stitch in place, pauses again for the gold thread, and nothing shows there |
+| Phase 8 | **Patch, thread base** | A 50 mm shield patch on wash-away | It lies flat; the edge and background meet with no fabric showing |
+| Phase 8 | **Applique set** | Three hearts as one set | Two stops in all; every piece is placed, tacked down and covered |
+| Phase 8 | **Border left out under a later shape** | Two overlapping appliques, the lower one set to leave its border out there | No double ridge where they overlap; the lower piece's edge is still held |
+| Phase 8 | **Applique with an open edge** | A square applique with one edge left open (Choose open edges), its piece cut from the SVG cut file, the open edge laid where a seam will run | The open edge sews no placement line, tack-down or border; the cut edge doesn't fray into the seam |
+| Phase 8 | **Hoop with positions** | A 100 × 170 mm design saved for the 4" × 6.75" hoop as three files; don't re-hoop between them, and sew each as the machine places it (don't move it on screen) | The three parts meet with no gap, step or overlap. If the Top and Bottom parts each land about 15 mm toward the middle, the machine ignored the needle-up moves that frame each file: report that (and which format) |
+| Phase 8 | **Positioning stickers** | Print the sheet at 100%, stick sticker 1 on the fabric and hoop to it | The 1 inch and 25 mm bars measure right; the needle lands on the cross |
+| Phase 8 | **Center out** | A five-letter word and three motifs with Sew from the center out | They sew from the middle outward; no pucker in the middle |
 
 ## Log
 

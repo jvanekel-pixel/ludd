@@ -2,7 +2,7 @@
 
 A preset file (.luddpreset) is {"format": "ludd-preset", "version": 1, "name": ..., "kind":
 "run" | "satin" | "fill" | "applique", "params": {...}, "width_mm"?: a satin ribbon's width,
-"note"?: ...}. Yours are kept in LUDD's data folder (presets/<slug>.luddpreset); five come built
+"note"?: ...}. Yours are kept in LUDD's data folder (presets/<slug>.luddpreset); seven come built
 in.
 
 A preset never holds what belongs to one shape: its direction and angle lines, where it starts
@@ -53,12 +53,15 @@ _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # every file name LUDD gives one 
 
 # What belongs to one shape, never to a preset.
 ONE_SHAPE = frozenset({"angle_deg", "reverse", "start_mm", "end_mm", "angle_line", "angle_lines",
-                       "ripple_center", "blend_flip", "push_comp_mm", "carve"})
+                       "ripple_center", "blend_flip", "push_comp_mm", "carve",
+                       # An applique's own: how it meets other shapes, a patch base's missing border,
+                       # its open edges, and the gaps a render works out for partial cover.
+                       "cover_under", "no_cover", "open_edges", "cover_gaps"})
 # Lock stitches are read outside the settings classes (stitches.generate_parts).
 LOCKS = frozenset({"tie_in", "tie_off", "tie_style"})
 _NOT_SETTINGS = frozenset({"extra", "underlay_spacing_mm"})  # fields from_dict never reads
 
-_ON_OFF = frozenset({"comp_by_width", "auto_widen", "placement", "tie_in", "tie_off"})
+_ON_OFF = frozenset({"comp_by_width", "auto_widen", "placement", "tie_in", "tie_off", "puff", "merrow"})
 # Settings chosen by name: the names this version has, and what to call the choice.
 _CHOICES = {
     "style": (lambda: lines.REGISTRY, "line style"),
@@ -70,6 +73,7 @@ _CHOICES = {
     "tie_style": (lambda: ("standard", "triangle", "backtack"), "lock stitch shape"),
     "motif_side": (lambda: ("center", "left", "right"), "motif side"),
     "blackwork_lattice": (lambda: ("diamonds", "grid", "honeycomb", "crossed"), "blackwork lattice"),
+    "lace_lattice": (lambda: ("grid", "diamonds", "honeycomb"), "lace lattice"),
 }
 _UNDERLAYS = {"satin": ("center", "edge", "zigzag"), "fill": ("edge", "tatami")}
 _COLOR = re.compile(r"#[0-9a-fA-F]{6}")
@@ -86,6 +90,13 @@ _BUILT_IN = (
      "A 2 mm satin with a run of stitches under its middle."),
     ("felt-applique", "Felt applique", "applique", {"cover_width_mm": 2.5, "tack": "run", "placement": True}, None,
      "A narrow border over a straight tack-down, for felt and other fabric that doesn't fray."),
+    # (No underlay set: Auto, which for lace is a run along its edges.)
+    ("lace-3mm-grid", "Lace, 3 mm grid", "fill",
+     {"pattern": "lace", "lace_lattice": "grid", "lace_mm": 3.0, "stitch_mm": 2.5}, None,
+     "Freestanding lace in 3 mm squares, for wash-away stabilizer. Give it a satin border."),
+    ("lace-2mm-honeycomb", "Lace, 2 mm honeycomb", "fill",
+     {"pattern": "lace", "lace_lattice": "honeycomb", "lace_mm": 2.0, "stitch_mm": 2.5}, None,
+     "Finer freestanding lace in 2 mm honeycomb cells, for wash-away stabilizer. Give it a satin border."),
 )
 
 

@@ -15,7 +15,8 @@ from threadline_engine.methods.registry import dispatcher
 
 BLEND = [{"color": "#00aa00", "name": "Green", "catalog": "", "brand": ""}]
 HILL = [[0.0, 0.0], [0.5, -0.4], [1.0, 0.0]]
-BUILTINS = ["Light sketch fill", "Bold outline", "Redwork line", "Narrow satin border", "Felt applique"]
+BUILTINS = ["Light sketch fill", "Bold outline", "Redwork line", "Narrow satin border", "Felt applique",
+            "Lace, 3 mm grid", "Lace, 2 mm honeycomb"]
 
 
 def preset(name="Mine", kind="fill", params=None, **extra):
@@ -47,7 +48,7 @@ def stored(data_dir: Path) -> list[str]:
 def test_save_list_delete_round_trip(isolated_data_dir):
     listed = presets.list_presets()
     assert [p["name"] for p in listed] == BUILTINS and all(p["builtin"] for p in listed)
-    assert [p["kind"] for p in listed] == ["fill", "run", "run", "satin", "applique"]
+    assert [p["kind"] for p in listed] == ["fill", "run", "run", "satin", "applique", "fill", "fill"]
 
     # A shape's own things, keys LUDD doesn't know and empty values are left out.
     shape = {"spacing_mm": 0.8, "pattern": "tatami", "underlay": ["edge"], "tie_in": False, "angle_deg": 30,

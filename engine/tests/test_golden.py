@@ -42,7 +42,8 @@ def shifted(points, like):
 
 
 def real_trims(d):
-    """Trims that cut thread after stitching (a trim right after a color change is redundant)."""
+    """Trims that cut thread after stitching (one right after a color change or a stop is
+    redundant: PES and JEF store a stop as a color step, where the machine has already cut)."""
     n, sewn = 0, False
     for k in d["records"]["kind"]:
         if k == design.STITCH:
@@ -50,9 +51,31 @@ def real_trims(d):
         elif k == design.TRIM:
             n += sewn
             sewn = False
-        elif k == design.COLOR_CHANGE:
+        elif k in (design.COLOR_CHANGE, design.STOP):
             sewn = False
     return n
+
+
+def pauses(d):
+    return d["info"]["stops"] + d["info"]["color_changes"]
+
+
+def stitch_colors(d):
+    """Each stitch's thread color, in sewing order."""
+    out, thread = [], 0
+    for k in d["records"]["kind"]:
+        if k == design.COLOR_CHANGE:
+            thread += 1
+        elif k == design.STITCH:
+            out.append(d["threads"][thread]["color"])
+    return out
+
+
+def stops_may_swap(path, d) -> bool:
+    """A JEF can't tell a stop from a color change to the same color, so which pauses it reports
+    as which is not information it holds."""
+    threads = [t["color"] for t in d["threads"]]
+    return path.suffix.lower() == ".jef" and (d["info"]["stops"] > 0 or any(a == b for a, b in zip(threads, threads[1:])))
 
 
 def test_committed_samples_are_tested():
@@ -88,11 +111,14 @@ def test_roundtrip(path, ext, tmp_path):
 
     if ext == "pes":
         assert real_trims(back) == real_trims(src)
-        assert back["info"]["stops"] == src["info"]["stops"]
-        assert back["info"]["color_changes"] == src["info"]["color_changes"]
-        assert [t["color"] for t in back["threads"]] == [t["color"] for t in src["threads"]]
+        assert stitch_colors(back) == stitch_colors(src)
+        if stops_may_swap(path, src):
+            assert pauses(back) == pauses(src)
+        else:
+            assert back["info"]["stops"] == src["info"]["stops"]
+            assert back["info"]["color_changes"] == src["info"]["color_changes"]
+            assert [t["color"] for t in back["threads"]] == [t["color"] for t in src["threads"]]
     elif ext == "jef":
-        pauses = lambda d: d["info"]["stops"] + d["info"]["color_changes"]  # noqa: E731
         assert pauses(back) == pauses(src)
         # A stop turned color change also cuts, so it may absorb the trim at the same spot.
         assert real_trims(back) >= real_trims(src) - (src["info"]["stops"] - back["info"]["stops"])

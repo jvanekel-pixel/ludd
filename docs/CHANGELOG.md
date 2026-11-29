@@ -2,6 +2,21 @@
 
 ## Next (unreleased)
 
+### Phase 8: lace, puff, patches, applique sets, hoops with positions (2026-11-28)
+- **Lace fill**: a lattice of doubled lines (grid, diamonds or honeycomb). Choose "Wash-away stabilizer only (freestanding lace)" under Stitching on and LUDD checks that the lace will hold together: no loose pieces, a border all round, no single runs.
+- **3D puff**: tick it on a satin to sew over craft foam: twice as dense, no underlay, ends capped so the foam tears away cleanly. The machine doesn't stop for the foam by itself.
+- **Patches**: Make a patch (Alt+Shift+C) adds a base and an overlock-style edge that always sews last. Fabric or all-thread base.
+- **Applique**: several shapes can be one applique set (Alt+Shift+Q) with two stops in all. The border can be left out where a later shape covers it. Edges can be left open.
+- **Hoops with positions**: a design too long for one field is saved as one file per position, with no alignment crosses. Brother's 4" × 6.75" hoop is in the PE550D profile (check its positions against your hoop's sheet; not sewn yet). Each file begins with two moves that sew nothing, so the machine's own centering puts its part in place. Keep the fabric in the hoop and move the hoop to the position each file names.
+- **Positioning stickers** (Ctrl+Alt+K): print crosshair stickers and a sheet showing where each hooping's center goes.
+- **Sew from the center out** (Alt+Shift+K) for caps: shapes and letters sew from the middle outward (colors keep their order).
+- The basting box has a Margin setting (2 to 20 mm).
+- An open puff satin or patch edge sews end to end (its start and end dots don't apply). Sort colors, the shortest sewing order and center-out keep a patch's edge last and an applique set together.
+- **Samples**: Lace ornament, Puff letter and Patch. Two built-in lace presets (Alt+P): "Lace, 3 mm grid" and "Lace, 2 mm honeycomb".
+- **Checks**: the export preview now runs the same checks as the checks panel. The short steps along a puff satin's or patch edge's edges (and across a puff's caps) aren't called very short stitches, and a puff satin's own layers aren't "too much thread", nor is the narrow strip where one puff column ends against another's side. Puff columns that cross or lie on each other still warn. A lace counts as its outline for the almost-touch check, Sort colors and the sewing-order commands, and no move is hidden under it; without that, a big lace could take minutes to redraw and check.
+- **Fixed:** opening a saved file and saving it again could sew a later color in the wrong thread when a stop came right before a color change, such as your own Stop here at the end of a color. LUDD now sews one stitch between the two in the saved file.
+- Projects that use any of these say so, and an older LUDD asks you to update instead of sewing them wrong. Designs you already have sew the same, but for two rare cases: a basting box can have one stitch fewer on a side, and a stop with a stop or color change right after it gets one stitch between them.
+
 ### Phase 7: line styles, branching, freehand, artwork import (2026-11-27)
 - **More line styles**: Backstitch, Stem stitch, Candlewicking, Redwork (out and back) and French knots, under More styles. French knots jump from knot to knot (cut over 3 mm), and the panel says what that means on a machine that cuts only at color changes. Motif lines can sit to one side of the line. A new Blackwork fill sews a lattice of double lines; the thread between its pieces runs along the edge, never across open cells (a shape with holes can need a few jumps; the fill says how many, each a thread to snip on a machine that cuts only at color changes), and a very big one warns.
 - **Lock stitches**: choose Standard, Triangle or Back-tack for a shape's start and end. On a fill the triangle stays by the outline (within 0.1 mm), or that end gets the Standard lock.

@@ -1,14 +1,19 @@
 # Session Handoff (Overwrite Every Session — <=25 Lines)
 
-- **Updated:** 2026-11-28
-- **Current Phase:** Phase 7 (lines, sequencing, drawing tools, artwork import) audit **PASSED** at `a5d6692` (branch `claude/phase-07-lines-cf5833`): first audit at `1299ab8` NOT YET (five findings), second at `39c6078` NOT YET (four), third check at `2967d33` PASS with three small findings, none blocking, handled in `86d7baa` and `a5d6692` and confirmed. `phase` is now 8.
-- **Active Routing:** balanced (top model plans and audits; Sonnet lead built; Opus 5.5 workers for the fix passes)
-- **Checks Run (third check, at `2967d33`):** `check.py --all` PASS with the engine frozen from it (84.1 MB, smoke ok): engine 3331 passed, 2 skipped; UI 742; types, kb, build; Rust 2 passed. Engine with the owner's designs copied in: 3376 passed, 1 skipped (copies removed). The audit's 79 hostile artwork files: see the audit notes. No stitch snapshot from before Phase 7 changed.
-- **What Phase 7 added:** line styles (backstitch, stem, candlewicking, redwork, French knots) and Blackwork; lock stitch choice; buttonholes and eyelets; Branch (one path, one start and end); freehand drawing; Repeat; stitch presets; SVG, DXF and PDF import after a preview, with limits counted before every step that can't be stopped and a stoppable helper for PDFs and wide lines.
-- **All earlier findings fixed:** DXF counts (20,000 records, 100,000 old-style points, 450,000 line pairs); knife and cut-out keep a branch; half repeats count the same on every computer; branch planning about 4 times faster (20 shapes 0.16 s, no stitch changed); every command that moves or derives shapes keeps branches whole; a move by hand can split one, and the note names what's between.
-- **Third check's findings:** two fixed and checked at `a5d6692` (the DXF line-pair refusal now says "fewer objects or less detail"; the split note says "2 shapes" when one between is the branch's own); the third documented (L-046, T-037: a DXF's lines and arcs come in one by one even where they meet; join them in CAD or save an SVG) and in BACKLOG.
-- **Known limits kept (BACKLOG):** L-049 (crossing and T lines, satin L corners still cut or jump); a DXF over about 19,000 CAD lines is refused (read DXFs in the helper later); the helper's 2 GB limit is a 50 ms check; the crowded rule on wide strokes takes about 80 s; closing the import window doesn't stop its preview.
-- **Not tried by hand:** buttonhole, eyelet and preset windows, DXF in the app, a pen tablet, the desktop (Tauri) app, the helper on a Mac or Linux. Stitch-outs queued in stitchout-log.md.
-- **Phase 8 owner decisions (answered 2026-11-27):** 1 skip FCM cut files; 2 build Brother's 4 x 6.75 inch multi-position hoop into the PE550D profile, marked unverified until stitched; 3 to 5 as the spec recommends.
-- **Blocked On Human:** nothing for Phase 8. Older: P6-A1 and P4-A1 patent checks; tag v1.0.1; AI tracing download check; photo stitch (Phase 9).
-- **Next Action:** after the merge, the Phase 8 build from `docs/phases/PHASE-08-specialty-in-the-hoop.md` in a fresh session.
+- **Updated:** 2026-11-28 (phase audit, second check, Opus 5.5)
+- **Current Phase:** Phase 8 (specialty and in-the-hoop) **audited: PASS** at `6ca4164` (first check at `881eb85`, base `fad4f26`). Built on `claude/phase-08-specialty-8ca14a`, not pushed. `phase` is now 9. The audit details and repro scripts are in the planner's session notes (outside git).
+- **Active Routing:** balanced (Opus auditor; the build was a Sonnet lead with Sonnet workers on Tracks A, B and C)
+- **Checks Run:** first check `check.py --all` PASS at `881eb85` (engine 3880 passed, 2 skipped; UI 804; types, kb, build; Rust 2 passed; with the owner's designs 3925 passed, 1 skipped). Second check plain `check.py` PASS at `6ca4164`: engine 3884 passed, 2 skipped; UI 804; types; kb. No snapshot changed.
+- **Done-when:** all six hold, checked by reading the tests and trying to break them. Lace limits: the slowest render found was 17.9 s and the slowest refusal 8.8 s, inside the 60 s wait. Lace thread stayed within 0.24 mm of a line or edge on 120 random shapes. Position files: small designs aren't split, and every format is read back.
+- **Stop fix and golden test:** the PES bug is real and the fix holds in PES, PEC, JEF, DST, EXP and U01. No sample or owner design sews differently. The golden test's relaxed branch applies only to the new Patch.jef.
+- **Audit findings, fixed in `6ca4164` and confirmed:**
+  - Puff "too much thread": stacked and crossing puff satins warn again (320 / 64 mm²). L and T joints stay quiet up to 2 mm of overlap; an A's apex, a V and an X warn where the legs really overlap.
+  - "Very short stitches" skips only a puff's or patch edge's short step between two long stitches; runs of tiny stitches count again.
+  - The knowledge base now cites F-1803, not F-1810.
+  - The stitch-out log has an open-edge row.
+  - The PR wording was fixed by the hub.
+- **Known limit (planner):** one puff satin that crosses itself gets no "too much thread" card. It is in BACKLOG; not yet in the knowledge base. VP3 losing stops (older) is in BACKLOG too.
+- **Older bug, not blocking:** the True satin lettering crash (`ObjectPanel.tsx:425`, since Phase 3). Its fix, 860b309 on `claude/interesting-euclid-8be998`, is unmerged.
+- **Unproven until Phase 15:** lace, puff, the patch edge, applique sets and open edges, position offsets and the corner moves, stickers, center-out, and the one stitch between a stop and a color change.
+- **Blocked On Human:** publishing Phase 8 (owner's yes). Older: P6-A1 and P4-A1 patent checks; tag v1.0.1; AI tracing download check; photo stitch (Phase 9).
+- **Next Action:** publish Phase 8 on the owner's yes, then Phase 9.

@@ -1,0 +1,22 @@
+{
+ "round_60_fabric": {
+  "jumps": 2,
+  "records": 2233,
+  "sha1": "b5c63abcaddffa37d2ae60157ee49ca16481be37",
+  "stitches": 2228,
+  "threads": [
+   "#cc2222"
+  ],
+  "trims": 0
+ },
+ "shield_thread": {
+  "jumps": 1,
+  "records": 5737,
+  "sha1": "f67e75cfd2901858f1f0330caa9a16de97a67579",
+  "stitches": 5734,
+  "threads": [
+   "#cc2222"
+  ],
+  "trims": 1
+ }
+}

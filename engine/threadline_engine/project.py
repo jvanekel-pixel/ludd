@@ -192,12 +192,21 @@ LAYOUT_FEATURES: dict[str, Callable[[dict], bool]] = {
     "remove_overlap": lambda layout: isinstance(layout.get("remove_overlap"), dict) and bool(layout["remove_overlap"].get("enabled")),
     # Shapes sewn as one path. A branch of one sews as an ordinary shape, so it needs nothing.
     "branches": lambda layout: _shared_branch(layout),
+    # Appliques sharing their two stops. A set of one sews as an ordinary applique.
+    "applique_sets": lambda layout: _shared_applique_set(layout),
 }
 
 
 def _shared_branch(layout: dict) -> bool:
     """Whether some branch id is held by two or more items."""
     ids = [it["branch"] for it in layout.get("items") or [] if isinstance(it, dict) and isinstance(it.get("branch"), str) and it["branch"]]
+    return len(ids) != len(set(ids))
+
+
+def _shared_applique_set(layout: dict) -> bool:
+    """Whether some applique set id is held by two or more appliques."""
+    ids = [it["applique_set"] for it in layout.get("items") or [] if isinstance(it, dict) and it.get("kind") == "applique"
+           and isinstance(it.get("applique_set"), str) and it["applique_set"]]
     return len(ids) != len(set(ids))
 
 
@@ -287,6 +296,18 @@ ITEM_FEATURES: dict[str, Callable[[dict, dict, dict], bool]] = {  # (item, param
     "fill_blackwork": lambda it, p, g: _is_fill(it) and p.get("pattern") == "blackwork",
     "motif_side": lambda it, p, g: _line_style(it, p, "motif") and p.get("motif_side") not in (None, "", "center"),
     "tie_styles": lambda it, p, g: _shaped_locks(it, p),
+    # Lace, puff, patches and applique options. (Applique sets are above; a patch's `sew_last` only
+    # says where new shapes go, and hoop positions are in machine profiles, so neither has a flag.)
+    "fill_lace": lambda it, p, g: it.get("kind") == "fill" and p.get("pattern") == "lace",
+    "satin_puff": lambda it, p, g: it.get("kind") == "satin" and bool(p.get("puff")),
+    "satin_merrow": lambda it, p, g: it.get("kind") == "satin" and bool(p.get("merrow")) and not p.get("puff"),
+    # Leaving the border out under a later shape changes nothing without a border (a patch's base).
+    "applique_cover_skip": lambda it, p, g: (it.get("kind") == "applique" and p.get("cover_under") == "skip"
+                                             and not p.get("no_cover")),
+    "applique_no_cover": lambda it, p, g: it.get("kind") == "applique" and bool(p.get("no_cover")),
+    "applique_open_edges": lambda it, p, g: (it.get("kind") == "applique" and isinstance(p.get("open_edges"), list)
+                                             and bool(p["open_edges"])),
+    "text_center_out": lambda it, p, g: it.get("kind") == "text" and it.get("sew_order") == "center_out",
 }
 KNOWN_FEATURES = set(LAYOUT_FEATURES) | set(ITEM_FEATURES)
 

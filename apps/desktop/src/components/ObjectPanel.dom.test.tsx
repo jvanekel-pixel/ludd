@@ -328,6 +328,54 @@ describe("Phase 7: line styles, lock stitches and blackwork (Track A)", () => {
   });
 });
 
+describe("Phase 8: freestanding lace and 3D puff (Track A)", () => {
+  const row = (section: HTMLElement, label: string) =>
+    [...section.querySelectorAll<HTMLElement>(".acc-row")].find((r) => r.querySelector(".acc-label")?.textContent === label);
+  const shown = (section: HTMLElement, label: string) => row(section, label)!.querySelector("input")!.value;
+  const checks = (section: HTMLElement) => texts(section, "label.check");
+
+  it("Lace shows Cell size and the lattice choice", () => {
+    const section = show(fill({ pattern: "lace" }));
+    expect(rowLabels(section)).toEqual(["Stitch as", "Pattern", "Lattice", "Cell size", "", "Length", "Lock stitches"]);
+    expect(texts(section, 'select[aria-label="Fill pattern"] option')).toContain("Lace");
+    expect(texts(section, 'select[aria-label="Lattice"] option')).toEqual(["Grid", "Diamonds", "Honeycomb"]);
+    expect(section.querySelector<HTMLSelectElement>('select[aria-label="Lattice"]')!.value).toBe("grid");
+    expect(shown(section, "Cell size")).toBe("3.0");
+    expect(section.textContent).toContain("For freestanding lace, set Stitching on to Wash-away stabilizer and add a satin border (Shift+B).");
+    expect(host!.querySelector(".density-slider")).toBeNull();
+    expect(texts(section, '[aria-label="Underlay"] button')).toEqual(["Auto", "Edge"]);
+    expect(objectSummary(fill({ pattern: "lace" }))).toBe("Lace");
+    // Lace sews no stitch longer than 2.5 mm, and the Length box says what sews.
+    expect(shown(section, "Length")).toBe("2.5");
+    expect(section.querySelector<HTMLButtonElement>('button[aria-label="More length"]')!.disabled).toBe(true);
+    expect(shown(show(fill({ pattern: "lace", stitch_mm: 2 })), "Length")).toBe("2.0");
+    // Another pattern keeps its own settings.
+    expect(rowLabels(show(fill({ pattern: "tatami" })))).not.toContain("Lattice");
+  });
+
+  it("Puff hides Split long stitches and shows no underlay", () => {
+    const satin = (params: object) => showKind(shape("satin", { nodes: [[0, 0, "c"], [10, 0, "c"]], width_mm: 3 }, params), "Satin");
+    const plain = satin({ split_mm: 7 });
+    expect(checks(plain)).toContain("Split long stitches");
+    expect(rowLabels(plain)).toEqual(["Stitch as", "Width", "Density", "Spacing", "Edge pad", "Hand-sewn look", "Longest", "Lock stitches"]);
+    expect(texts(plain, '[aria-label="Underlay"] button')).toEqual(["Auto", "Center", "Edge", "Zigzag"]);
+    expect(plain.textContent).not.toContain("Underlay: none for puff");
+
+    const puffed = satin({ split_mm: 7, puff: true });
+    expect(rowLabels(puffed)).toEqual(["Stitch as", "Width", "Density", "Spacing", "Edge pad", "Hand-sewn look", "Lock stitches"]);
+    expect(checks(puffed)).not.toContain("Split long stitches");
+    expect(checks(puffed)).toContain("3D puff (over foam)");
+    expect(puffed.textContent).toContain("Underlay: none for puff");
+    expect(puffed.querySelector('[aria-label="Underlay"]')).toBeNull();
+    // A two-sided satin too.
+    const column = showKind(shape("satin", { rail_a: [[0, 0, "c"], [10, 0, "c"]], rail_b: [[0, 4, "c"], [10, 4, "c"]] }, { puff: true }), "Satin");
+    expect(column.textContent).toContain("Underlay: none for puff");
+    expect(checks(column)).not.toContain("Split long stitches");
+    // A fill's underlay stays as it was.
+    expect(texts(show(fill()), '[aria-label="Underlay"] button')).toEqual(["Auto", "Edge", "Cross-hatch"]);
+  });
+});
+
 describe("Phase 7: the hint under Add points (K)", () => {
   const START = "Select the first point to add at the start.";
   const LINE = [[0, 0, "c"], [10, 0, "c"]];

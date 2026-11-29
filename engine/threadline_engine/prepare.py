@@ -102,8 +102,10 @@ def travels(stitches: list[list[Any]]):
             i += 1
 
 
-def add_cut_stops(pattern: pe.EmbPattern, opts: CutStops) -> int:
-    """Rewrite pattern.stitches in place. Returns the number of stops added."""
+def add_cut_stops(pattern: pe.EmbPattern, opts: CutStops, keep_within: tuple[float, float] | None = None) -> int:
+    """Rewrite pattern.stitches in place. Returns the number of stops added. `keep_within`: half
+    the width and height (0.1 mm) the stitches must stay inside, centered on (0, 0) (a hoop
+    position's part): a lock that would poke out of them turns the other way."""
     src = pattern.stitches
     convert = {}
     for start, end, has_trim, a, b in travels(src):
@@ -115,6 +117,14 @@ def add_cut_stops(pattern: pe.EmbPattern, opts: CutStops) -> int:
         return 0
 
     tie = TIE_MM * 10
+
+    def lock(x: float, y: float, ux: float, uy: float) -> tuple[float, float]:
+        """The far end of a lock stitch from (x, y), heading (ux, uy)."""
+        px, py = x + ux * tie, y + uy * tie
+        if keep_within is not None and any(abs(round(round(v, 6))) > reach for v, reach in zip((px, py), keep_within)):
+            return x - ux * tie, y - uy * tie
+        return px, py
+
     out: list[list[Any]] = []
     prev: tuple[float, float] | None = None  # stitch before the last one, for tie-off direction
     last: tuple[float, float] | None = None
@@ -128,7 +138,7 @@ def add_cut_stops(pattern: pe.EmbPattern, opts: CutStops) -> int:
             ax, ay = last  # travels() guarantees a stitch before
             if opts.tie and prev is not None:
                 ux, uy = _unit(ax - prev[0], ay - prev[1])
-                out.append([ax - ux * tie, ay - uy * tie, pe.STITCH])
+                out.append([*lock(ax, ay, -ux, -uy), pe.STITCH])
                 out.append([ax, ay, pe.STITCH])
             out.append([ax, ay, pe.STOP])
             out.extend([sx, sy, sc] for sx, sy, sc in src[i:end] if sc & M == pe.JUMP)
@@ -142,7 +152,7 @@ def add_cut_stops(pattern: pe.EmbPattern, opts: CutStops) -> int:
                 # Lock: B -> B+d -> B, heading toward the next stitch.
                 nxt = src[i + 1] if i + 1 < n and src[i + 1][2] & M == pe.STITCH else None
                 ux, uy = _unit(nxt[0] - x, nxt[1] - y) if nxt else (1.0, 0.0)
-                out.append([x + ux * tie, y + uy * tie, pe.STITCH])
+                out.append([*lock(x, y, ux, uy), pe.STITCH])
                 out.append([x, y, pe.STITCH])
                 tie_in = False
             prev, last = last, (x, y)
@@ -232,12 +242,13 @@ def check(pattern: pe.EmbPattern, opts: Options, ext: str | None, stops_added: i
     return warnings
 
 
-def prepare(pattern: pe.EmbPattern, opts: Options, ext: str | None) -> tuple[pe.EmbPattern, dict[str, Any]]:
-    """Return a prepared copy of `pattern` and a report."""
+def prepare(pattern: pe.EmbPattern, opts: Options, ext: str | None,
+            keep_within: tuple[float, float] | None = None) -> tuple[pe.EmbPattern, dict[str, Any]]:
+    """Return a prepared copy of `pattern` and a report. `keep_within`: see add_cut_stops."""
     p = pattern.copy()  # EmbPattern.__deepcopy__ is broken in pyembroidery 1.5
     p.stitches = [list(st) for st in pattern.stitches]
     apply_threads(p, opts.threads)
-    stops = add_cut_stops(p, opts.cut_stops) if opts.cut_stops.enabled else 0
+    stops = add_cut_stops(p, opts.cut_stops, keep_within) if opts.cut_stops.enabled else 0
     return p, {"stops_added": stops, "warnings": check(p, opts, ext, stops)}
 
 

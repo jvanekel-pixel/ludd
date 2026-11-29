@@ -8,9 +8,9 @@ from typing import Any
 
 import pyembroidery as pe
 
-from .. import design, fabrics, kept, quality
-from . import branch, passes  # branch registers its "after_items" pass
-from .extras import BASTING_MIN_MM, _basting, _knockdown
+from .. import design, fabrics, kept, quality, quality_fsl
+from . import appliques, branch, passes  # branch registers its "after_items" pass
+from .extras import BASTING_MIN_MM, _basting, _knockdown, basting_margin
 from .files import _apply_ops, _load, _move_stitches, _split_blocks, _transform
 from .joins import _join_same_thread_objects, _merge_same, _sort_by_thread
 from .model import SCALE_WARN, Block, LayoutError, Transform, _mm, _stitch_bounds
@@ -37,6 +37,8 @@ def render(layout: dict[str, Any]) -> Rendered:
     layout, warnings = passes.run_before_items(layout)
     # Branches (layout/branch.py): members start and end where their path needs them.
     items = branch.prepared_items(layout)
+    # Applique sets and partial cover (layout/appliques.py).
+    items = appliques.prepared_items({**layout, "items": items})
     all_blocks: list[Block] = []
     item_info: list[dict[str, Any]] = []
 
@@ -68,6 +70,13 @@ def render(layout: dict[str, Any]) -> Rendered:
             blocks, geo, obj_warnings = _object_blocks(it, idx, layout.get("fabric"))
             obj_warnings = list(obj_warnings)
             blocks = _apply_ops(blocks, it.get("ops") or [], jt_mm, obj_warnings, generated=True)
+            if it.get("sew_last"):
+                for blk in blocks:
+                    blk.sew_last = True
+            if quality_fsl.is_lace(it):
+                area = quality_fsl.lace_area(it)
+                for blk in blocks:
+                    blk.area = area
             # A shape measures as itself, whatever a pass left out of it: the size boxes, the
             # selection and alignment use these bounds, and a typed width resizes from them.
             measured = blocks
@@ -157,8 +166,7 @@ def render(layout: dict[str, Any]) -> Rendered:
 
     basting = layout.get("basting") or {}
     if basting.get("enabled"):
-        margin = _mm(basting.get("margin_mm", 5))
-        margin = 5.0 if margin is None else margin
+        margin = basting_margin(basting.get("margin_mm"))
         fit = basting.get("fit_mm")
         b = _stitch_bounds([r for blk in all_blocks for r in blk.recs])
         if b and isinstance(fit, list) and len(fit) == 2 and all(_mm(v) for v in fit):
@@ -235,14 +243,31 @@ def _names(r: Rendered) -> dict[int, str]:
     return {i: info["name"] for i, info in enumerate(r.items) if info["kind"] in ("satin", "fill", "applique", "text")}
 
 
+def design_checks(layout: dict[str, Any], rendered: "Rendered", heatmap: bool = False) -> dict[str, Any]:
+    """The quality checks as this design calls for them (check() and the export preview): a 3D puff
+    satin's stitches may be up to 10.5 mm before the long-stitch check speaks; a puff satin's or
+    patch edge's very short edge steps are how it is sewn; a puff satin's own layers aren't too
+    much thread; and on a fabric that washes away (freestanding lace) the lace must hold together
+    (quality_fsl)."""
+    items = layout.get("items") or []
+    satins = {i: it.get("params") or {} for i, it in enumerate(items) if it.get("kind") == "satin"}
+    puff = {i for i, p in satins.items() if p.get("puff")}
+    merrow = {i for i, p in satins.items() if p.get("merrow")}
+    laces = {i: quality_fsl.lace_area(it) for i, it in enumerate(items) if quality_fsl.is_lace(it)}
+    out = quality.check(rendered.pattern, rendered.item_of, _names(rendered), heatmap, relaxed_long=puff,
+                        meant_short=puff | merrow, meant_dense=puff, areas=laces)
+    out["checks"] += quality_fsl.lace_checks(layout, rendered)
+    for c in out["checks"]:
+        if "item" in c and 0 <= c["item"] < len(rendered.items):
+            c["item_id"] = rendered.items[c["item"]]["id"]
+    return out
+
+
 def check(layout: dict[str, Any], heatmap: bool = False, rendered: "Rendered | None" = None) -> dict[str, Any]:
     """Quality checks on the design as it will be sewn, plus (optionally) the density map, and
     the stabilizer to use on the chosen fabric. `rendered`: render(layout), if already made."""
     r = rendered if rendered is not None else render(layout)
-    out = quality.check(r.pattern, r.item_of, _names(r), heatmap)
-    for c in out["checks"]:
-        if "item" in c and 0 <= c["item"] < len(r.items):
-            c["item_id"] = r.items[c["item"]]["id"]
+    out = design_checks(layout, r, heatmap)
     fabric = fabrics.get(layout.get("fabric"))
     out["fabric"] = {"id": fabric["id"], "name": fabric["name"], "advice": fabrics.advice(fabric["id"])}
     return out

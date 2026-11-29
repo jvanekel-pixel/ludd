@@ -28,7 +28,8 @@ export type Preset = {
 };
 
 /** Settings that belong to one shape, never to a preset (the engine leaves them out too). */
-export const ONE_SHAPE = ["angle_deg", "reverse", "start_mm", "end_mm", "angle_line", "angle_lines", "ripple_center", "blend_flip", "push_comp_mm"];
+export const ONE_SHAPE = ["angle_deg", "reverse", "start_mm", "end_mm", "angle_line", "angle_lines", "ripple_center", "blend_flip", "push_comp_mm",
+  "cover_under", "no_cover", "open_edges"];
 
 export const KIND_PLURAL: Record<ObjectKind, string> = { run: "lines", satin: "satins", fill: "fills", applique: "appliques" };
 const KIND_WORD: Record<ObjectKind, string> = { run: "Line", satin: "Satin", fill: "Fill", applique: "Applique" };

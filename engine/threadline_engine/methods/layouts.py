@@ -58,6 +58,12 @@ def layout_optimize_order(layout: dict) -> dict:
     return layout_module.optimize_order(layout)
 
 
+@dispatcher.method("layout.center_out")
+def layout_center_out(layout: dict, ids: list | None = None) -> dict:
+    """Sew from the center out, for caps: {order, moved, texts}."""
+    return layout_module.center_out_order(layout, ids)
+
+
 @dispatcher.method("layout.branch_plan")
 def layout_branch_plan(layout: dict, ids: list) -> dict:
     """Can the shapes `ids` be sewn as one path? {ok, reason, order} (order: every item id, the

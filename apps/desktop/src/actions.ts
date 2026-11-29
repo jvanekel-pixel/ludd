@@ -39,7 +39,7 @@ import {
   updateObject,
   type History,
 } from "./design/layout";
-import { addCopies, afterBranch, branchOf, dissolveSingles, inBranch, inSewingOrder, moveShown } from "./design/branches";
+import { addCopies, appendToOrder, branchOf, derivedAfter, dissolveSingles, inBranch, inSewingOrder, moveShown, setOf, takenOutOfSet } from "./design/branches";
 import type { ShapeId } from "./design/shapes";
 import { penPoints, reversePath } from "./design/simplify";
 import { visibleRecords } from "./design/player";
@@ -85,6 +85,7 @@ import { canFit, nextFit } from "./satinFit";
 import { acceptGuess, loadTraceModel, nextGuess, setSpacing, setSpread } from "./autoTrace";
 import * as feat from "./features";
 import { finishAngleLine } from "./feat/angleLines";
+import { openAfterDelete, openAfterInsert, openAfterRedraw, renumbered } from "./feat/applique";
 import { cancelCarve, finishCarve } from "./feat/carve";
 import { nudgeLetter, pruneLetterEdits, recolorRuns } from "./feat/letters";
 import { loadPrefs, savePrefs } from "./prefs";
@@ -638,7 +639,7 @@ export async function addDesign(path?: string) {
       path = picked;
     }
     const next = addItem(layout, path);
-    const id = next.items[next.items.length - 1].id;
+    const id = next.items.find((it) => !layout.items.includes(it))!.id; // before any shape that sews last
     if (await commit(next)) {
       // In the middle of the hoop (a little down and right of the last one added), in the same undo step.
       const shown = useStore.getState().design?.items?.find((it) => it.id === id);
@@ -1003,8 +1004,10 @@ export function defaultsFor(kind: ObjectKind): Record<string, unknown> {
   return withoutDeadCrossHatch<Record<string, unknown>>({ ...DEFAULT_PARAMS[kind], ...(loadPrefs().objectDefaults?.[kind] ?? {}) });
 }
 
-/** Settings that belong to one shape, not to the next one you draw. */
-const NOT_REMEMBERED = new Set(["angle_deg", "reverse", "angle_lines", "ripple_center", "blend_flip"]);
+/** Settings that belong to one shape, not to the next one you draw: puff and the patch edge too
+ *  (a new satin or border is never puffed or merrowed by surprise). */
+const NOT_REMEMBERED = new Set(["angle_deg", "reverse", "angle_lines", "ripple_center", "blend_flip",
+  "puff", "merrow", "cover_under", "no_cover", "open_edges"]);
 
 function rememberDefaults(kind: ObjectKind, patch: Record<string, unknown>) {
   const all = { ...(loadPrefs().objectDefaults ?? {}) };
@@ -1124,7 +1127,11 @@ export async function penFinish(opts: { close?: boolean } = {}) {
     const id = pen.replaceId;
     // Keep what the pen doesn't draw (a fill's holes, a closed line, a satin's width).
     const drawn = pen.kind === "fill" ? { outline: points } : { nodes: points, ...closed };
-    const next = updateObject(layout, id, (o) => ({ ...o, geometry: { ...o.geometry, ...drawn } }) as ObjectItem);
+    const next = updateObject(layout, id, (o) => {
+      const out = { ...o, geometry: { ...o.geometry, ...drawn } } as ObjectItem;
+      // An applique's open edges are numbered round its outline.
+      return o.kind === "applique" ? renumbered(out, (open) => openAfterRedraw(open, o.geometry.outline, points)) : out;
+    });
     if (await commit(next)) useStore.getState().select(id);
     return;
   }
@@ -1217,7 +1224,7 @@ export async function addText(x: number, y: number, monogram = false) {
       ops: [],
     };
     const layout = currentLayout()!;
-    if (await commit({ ...layout, items: [...layout.items, item] })) {
+    if (await commit({ ...layout, items: appendToOrder(layout.items, [item]) })) {
       // The Text tool stays chosen (click another spot for more text; click a text to pick it).
       useStore.getState().select(item.id);
       // Ask the panel to focus the text box so typing replaces the placeholder. The panel for the
@@ -1375,11 +1382,11 @@ export async function addSatinBorder(id?: string) {
     params: defaultsFor("satin"),
     thread,
   } as Omit<ObjectItem, "id" | "transform" | "threads" | "ops">);
-  // Sew it straight after its fill (after the whole branch, for a fill in one).
-  const added = withBorder.items[withBorder.items.length - 1];
-  const items = withBorder.items.slice(0, -1);
-  const after = afterBranch(l.items, o.id);
-  items.splice(items.findIndex((it) => it.id === after) + 1, 0, added);
+  // Sew it straight after its fill (after the whole branch or applique set, for one in either, and
+  // before any shapes that sew last).
+  const added = withBorder.items.find((it) => it.id === nid)!;
+  const after = derivedAfter(l.items, o.id);
+  const items = after === undefined ? appendToOrder(l.items, [added]) : l.items.flatMap((it) => (it.id === after ? [it, added] : [it]));
   if (await commit({ ...withBorder, items })) useStore.getState().select(nid);
 }
 
@@ -1569,7 +1576,11 @@ export function deleteNode(id: string, key: NodeList, index: number) {
   }
   if (!list || list.nodes.length <= min)
     return info(`This shape needs at least ${min} points. To delete the whole shape, select it and press Delete.`);
-  editObject(id, (x) => withNodes(x, key, (ns) => ns.filter((_, i) => i !== index)));
+  editObject(id, (x) => {
+    const out = withNodes(x, key, (ns) => ns.filter((_, i) => i !== index));
+    // An applique's open edges are numbered round its outline.
+    return key === "outline" ? renumbered(out, (open) => openAfterDelete(open, index, list.nodes.length)) : out;
+  });
 }
 
 /** Insert a corner point after `index` (between it and the next point). */
@@ -1591,7 +1602,10 @@ export function insertNode(id: string, key: NodeList, index: number, x: number, 
     }) as ObjectItem);
     return;
   }
-  editObject(id, (x0) => withNodes(x0, key, (ns) => [...ns.slice(0, index + 1), [round2(x), round2(y), "c"], ...ns.slice(index + 1)]));
+  editObject(id, (x0) => {
+    const out = withNodes(x0, key, (ns) => [...ns.slice(0, index + 1), [round2(x), round2(y), "c"], ...ns.slice(index + 1)]);
+    return key === "outline" ? renumbered(out, (open) => openAfterInsert(open, index)) : out;
+  });
 }
 
 /** The same points sewn another way: a line, a satin ribbon, a fill or an applique. */
@@ -1630,11 +1644,18 @@ export async function convertObject(id: string, to: ObjectKind) {
   const o = currentLayout()?.items.find((it) => it.id === id) as ObjectItem | undefined;
   if (!o || o.kind === to) return;
   // A branch can't hold an applique: turned into one, a shape leaves its branch (in the same undo
-  // step, and a branch left with one shape ends).
+  // step, and a branch left with one shape ends). An applique sewn another way leaves its set.
   const left = (x: ObjectItem) => (to === "applique" ? (inBranch(x, undefined) as ObjectItem) : x);
+  const set = setOf(o);
+  const change = (next: ObjectItem) => {
+    const l = currentLayout();
+    if (!l) return;
+    const changed = updateObject(l, id, () => next);
+    void commit(set ? takenOutOfSet(changed, id, set) : changed);
+  };
   if (o.kind === "satin" && !isRibbon(o)) {
     const outline = columnOutline(o.geometry as { rail_a: PathNode[]; rail_b: PathNode[] });
-    editObject(id, () =>
+    change(
       left(
         to === "run"
           ? ({ ...o, kind: "run", geometry: { nodes: outline, closed: true }, params: defaultsFor("run") } as ObjectItem)
@@ -1655,7 +1676,7 @@ export async function convertObject(id: string, to: ObjectKind) {
     const r = await satinFillFor(outline, 0);
     if (!r || !unchanged(id, o)) return;
     satinWays.set(id, 0);
-    editObject(id, () => ({ ...o, kind: "satin", geometry: { rail_a: r.rail_a, rail_b: r.rail_b }, params: satinFillParams(r) }) as ObjectItem);
+    change({ ...o, kind: "satin", geometry: { rail_a: r.rail_a, rail_b: r.rail_b }, params: satinFillParams(r) } as ObjectItem);
     return info(
       `Filled with one satin that follows the shape (widest stitch ${round2(r.widest_mm)} mm${r.widest_mm > SPLIT_FROM_MM ? ", split so it can't snag" : ""}). ` +
         `Shift+W or the purple dots turn the stitches another way; Add satin border (Shift+B) on the ${loop ? "line" : "fill"} edges it with satin instead.`,
@@ -1667,7 +1688,7 @@ export async function convertObject(id: string, to: ObjectKind) {
   const closed = line ? !!(o.geometry as { closed?: boolean }).closed : true;
   const holes = o.kind === "fill" || o.kind === "applique" ? o.geometry.holes : undefined;
   const width = isRibbon(o) ? o.geometry.width_mm : useStore.getState().satinWidth;
-  editObject(id, () =>
+  change(
     left(
       to === "run"
         ? ({ ...o, kind: "run", geometry: { nodes: pts, ...(closed ? { closed: true } : {}) }, params: defaultsFor("run") } as ObjectItem)
